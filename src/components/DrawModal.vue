@@ -14,7 +14,10 @@
               v-for="id in 88"
               :key="`word-${id}`"
               class="card-item"
-              :class="{ 'card-item--flipped': selectedWordId === id }"
+              :class="{ 
+                'card-item--flipped': selectedWordId === id,
+                'card-item--disabled': props.usedCards.words.has(id)
+              }"
               @click="selectWord(id)"
             >
               <div class="card-inner">
@@ -34,7 +37,10 @@
               v-for="id in 88"
               :key="`graph-${id}`"
               class="card-item"
-              :class="{ 'card-item--flipped': selectedGraphId === id }"
+              :class="{ 
+                'card-item--flipped': selectedGraphId === id,
+                'card-item--disabled': props.usedCards.graphs.has(id)
+              }"
               @click="selectGraph(id)"
             >
               <div class="card-inner">
@@ -72,6 +78,10 @@ const props = defineProps({
   slotIndex: {
     type: Number,
     default: null
+  },
+  usedCards: {
+    type: Object,
+    default: () => ({ words: new Set(), graphs: new Set() })
   }
 })
 
@@ -104,29 +114,23 @@ function resetState() {
 // 选择字卡
 function selectWord(id) {
   if (selectedWordId.value) return // 已选择，不能再选
+  if (props.usedCards.words.has(id)) return // 已使用的卡牌，不能再选
 
   selectedWordId.value = id
-
-  // 1秒后自动切换到图卡选择
-  setTimeout(() => {
-    currentStep.value = 'graph'
-  }, 1000)
+  currentStep.value = 'graph'
 }
 
 // 选择图卡
 function selectGraph(id) {
   if (selectedGraphId.value) return // 已选择，不能再选
+  if (props.usedCards.graphs.has(id)) return // 已使用的卡牌，不能再选
 
   selectedGraphId.value = id
-
-  // 1秒后完成抽牌
-  setTimeout(() => {
-    emit('complete', {
-      wordId: selectedWordId.value,
-      graphId: selectedGraphId.value
-    })
-    resetState()
-  }, 1000)
+  emit('complete', {
+    wordId: selectedWordId.value,
+    graphId: selectedGraphId.value
+  })
+  resetState()
 }
 
 // 关闭模态窗口
@@ -229,6 +233,16 @@ function getGraphPath(id) {
   cursor: pointer;
 }
 
+.card-item--disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.card-item--disabled:hover .card-back {
+  transform: none;
+  box-shadow: 0 4px 8px var(--shadow-light);
+}
+
 .card-inner {
   position: relative;
   width: 100%;
@@ -296,6 +310,7 @@ function getGraphPath(id) {
   font-weight: 500;
   box-shadow: 0 8px 16px var(--shadow-medium);
   animation: slideUp 0.3s ease;
+  display: none;
 }
 
 /* 模态窗口过渡动画 */

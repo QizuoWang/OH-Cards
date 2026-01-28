@@ -28,6 +28,7 @@
     <DrawModal
       :visible="showDrawModal"
       :slotIndex="currentDrawingSlot"
+      :usedCards="getUsedCards()"
       @complete="handleDrawComplete"
       @close="handleDrawClose"
     />
@@ -74,6 +75,24 @@ function handleSlotClick(slotIndex) {
 
   currentDrawingSlot.value = slotIndex
   showDrawModal.value = true
+}
+
+// 获取已使用的卡牌
+function getUsedCards() {
+  const usedWords = new Set()
+  const usedGraphs = new Set()
+  
+  props.slots.forEach(slot => {
+    if (slot.locked) {
+      if (slot.wordId) usedWords.add(slot.wordId)
+      if (slot.graphId) usedGraphs.add(slot.graphId)
+    }
+  })
+  
+  return {
+    words: usedWords,
+    graphs: usedGraphs
+  }
 }
 
 // 抽牌完成

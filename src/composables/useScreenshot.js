@@ -9,12 +9,17 @@ export function useScreenshot() {
     }
 
     try {
-      const canvas = await html2canvas(elementRef.value, {
+      // 只获取卡牌内容区域，排除头部和底部
+      const boardContent = elementRef.value.querySelector('.board-content')
+      
+      const canvas = await html2canvas(boardContent || elementRef.value, {
         backgroundColor: '#ffffff',
-        scale: 2, // 高清截图
+        scale: 3, // 更高清的截图分辨率
         logging: false,
         useCORS: true, // 允许跨域图片
-        allowTaint: true
+        allowTaint: true,
+        windowHeight: boardContent?.scrollHeight || 800,
+        windowWidth: boardContent?.scrollWidth || 1200
       })
 
       // 转换为图片并下载

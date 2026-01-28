@@ -92,7 +92,6 @@ function handleClick() {
 
 .card-slot--filled {
   border: none;
-  animation: slideUp 0.5s ease;
 }
 
 .slot-placeholder {
