@@ -11,9 +11,15 @@
       v-if="appState === 'board'"
       :spread="currentSpread"
       :slots="slots"
+      :stagingCards="stagingCards"
+      :cardPairs="cardPairs"
+      :usedCards="usedCards"
       @back="handleBack"
       @reset="handleReset"
-      @updateSlot="handleUpdateSlot"
+      @addToStaging="handleAddToStaging"
+      @createPair="handleCreatePair"
+      @placePairToSlot="handlePlacePairToSlot"
+      @unpairAll="handleUnpairAll"
     />
   </div>
 </template>
@@ -31,8 +37,17 @@ const appState = ref('selector')
 const {
   currentSpread,
   slots,
+  stagingCards,
+  cardPairs,
+  usedCards,
   setSpread,
-  updateSlot,
+  addToStaging,
+  createPair,
+  removePair,
+  unpairAll,
+  placePairToSlot,
+  placeWordToSlot,
+  placeGraphToSlot,
   resetSpread,
   clearSpread
 } = useSpread()
@@ -43,9 +58,24 @@ function handleSpreadSelect(spread) {
   appState.value = 'board'
 }
 
-// 更新槽位
-function handleUpdateSlot(index, wordId, graphId) {
-  updateSlot(index, wordId, graphId)
+// 添加卡牌到暂存区
+function handleAddToStaging(graphs, words) {
+  addToStaging(graphs, words)
+}
+
+// 创建配对
+function handleCreatePair(graphId, wordId) {
+  createPair(graphId, wordId)
+}
+
+// 放置配对到槽位
+function handlePlacePairToSlot(slotIndex, pairId) {
+  placePairToSlot(slotIndex, pairId)
+}
+
+// 取消所有配对
+function handleUnpairAll() {
+  unpairAll()
 }
 
 // 返回选择器

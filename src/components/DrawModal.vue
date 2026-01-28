@@ -4,63 +4,90 @@
       <div class="modal-content">
         <div class="modal-header">
           <h2 class="modal-title">{{ currentStepTitle }}</h2>
-          <button class="close-btn" @click="handleClose">×</button>
+          <div class="header-info">
+            <span class="selection-count">已选 {{ currentSelectionCount }}/{{ requiredCount }}</span>
+            <button class="close-btn" @click="handleClose">×</button>
+          </div>
         </div>
 
         <div class="modal-body">
-          <!-- 第一步：选择字卡 -->
-          <div v-if="currentStep === 'word'" class="card-grid">
-            <div
-              v-for="id in 88"
-              :key="`word-${id}`"
-              class="card-item"
-              :class="{ 
-                'card-item--flipped': selectedWordId === id,
-                'card-item--disabled': props.usedCards.words.has(id)
-              }"
-              @click="selectWord(id)"
-            >
-              <div class="card-inner">
-                <div class="card-back">
-                  <div class="card-back-pattern">字</div>
-                </div>
-                <div class="card-front">
-                  <img :src="getWordPath(id)" alt="字卡" />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 第二步：选择图卡 -->
+          <!-- 第一步：选择图卡 -->
           <div v-if="currentStep === 'graph'" class="card-grid">
             <div
               v-for="id in 88"
               :key="`graph-${id}`"
               class="card-item"
-              :class="{ 
-                'card-item--flipped': selectedGraphId === id,
-                'card-item--disabled': props.usedCards.graphs.has(id)
+              :class="{
+                'card-item--selected': selectedGraphs.includes(id),
+                'card-item--disabled': usedCards.graphs.has(id)
               }"
-              @click="selectGraph(id)"
+              @click="toggleGraph(id)"
             >
               <div class="card-inner">
                 <div class="card-back">
-                  <div class="card-back-pattern">图</div>
+                  <img src="/images/graph_backside.jpg" alt="图卡背面" />
                 </div>
                 <div class="card-front">
                   <img :src="getGraphPath(id)" alt="图卡" />
+                </div>
+                <div v-if="selectedGraphs.includes(id)" class="selected-badge">
+                  {{ selectedGraphs.indexOf(id) + 1 }}
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- 显示已选择的卡牌 -->
-          <div v-if="selectedWordId && currentStep === 'word'" class="selected-preview">
-            <p>已选择字卡 #{{ selectedWordId }}</p>
+          <!-- 第二步：选择字卡 -->
+          <div v-if="currentStep === 'word'" class="card-grid">
+            <div
+              v-for="id in 88"
+              :key="`word-${id}`"
+              class="card-item"
+              :class="{
+                'card-item--selected': selectedWords.includes(id),
+                'card-item--disabled': usedCards.words.has(id)
+              }"
+              @click="toggleWord(id)"
+            >
+              <div class="card-inner">
+                <div class="card-back">
+                  <img src="/images/word_backside.jpg" alt="字卡背面" />
+                </div>
+                <div class="card-front">
+                  <img :src="getWordPath(id)" alt="字卡" />
+                </div>
+                <div v-if="selectedWords.includes(id)" class="selected-badge">
+                  {{ selectedWords.indexOf(id) + 1 }}
+                </div>
+              </div>
+            </div>
           </div>
-          <div v-if="selectedGraphId && currentStep === 'graph'" class="selected-preview">
-            <p>已选择图卡 #{{ selectedGraphId }}</p>
-          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button
+            v-if="currentStep === 'graph'"
+            class="action-btn primary"
+            :disabled="selectedGraphs.length !== requiredCount"
+            @click="nextStep"
+          >
+            确认图卡 ({{ selectedGraphs.length }}/{{ requiredCount }})
+          </button>
+          <button
+            v-if="currentStep === 'word'"
+            class="action-btn secondary"
+            @click="prevStep"
+          >
+            返回修改图卡
+          </button>
+          <button
+            v-if="currentStep === 'word'"
+            class="action-btn primary"
+            :disabled="selectedWords.length !== requiredCount"
+            @click="completeSelection"
+          >
+            完成选择 ({{ selectedWords.length }}/{{ requiredCount }})
+          </button>
         </div>
       </div>
     </div>
@@ -75,9 +102,9 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
-  slotIndex: {
+  requiredCount: {
     type: Number,
-    default: null
+    default: 1
   },
   usedCards: {
     type: Object,
@@ -85,16 +112,25 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['complete', 'close'])
+const emit = defineEmits(['complete', 'close', 'cancel'])
 
-// 当前步骤：'word' | 'graph'
-const currentStep = ref('word')
-const selectedWordId = ref(null)
-const selectedGraphId = ref(null)
+// 当前步骤：'graph' | 'word'（先选图卡，再选字卡）
+const currentStep = ref('graph')
+const selectedGraphs = ref([])
+const selectedWords = ref([])
 
 // 当前步骤标题
 const currentStepTitle = computed(() => {
-  return currentStep.value === 'word' ? '请选择一张字卡' : '请选择一张图卡'
+  return currentStep.value === 'graph'
+    ? `第一步：选择 ${props.requiredCount} 张图卡`
+    : `第二步：选择 ${props.requiredCount} 张字卡`
+})
+
+// 当前选择数量
+const currentSelectionCount = computed(() => {
+  return currentStep.value === 'graph'
+    ? selectedGraphs.value.length
+    : selectedWords.value.length
 })
 
 // 监听 visible 变化，重置状态
@@ -106,36 +142,65 @@ watch(() => props.visible, (newVal) => {
 
 // 重置状态
 function resetState() {
-  currentStep.value = 'word'
-  selectedWordId.value = null
-  selectedGraphId.value = null
+  currentStep.value = 'graph'
+  selectedGraphs.value = []
+  selectedWords.value = []
 }
 
-// 选择字卡
-function selectWord(id) {
-  if (selectedWordId.value) return // 已选择，不能再选
-  if (props.usedCards.words.has(id)) return // 已使用的卡牌，不能再选
+// 切换图卡选择
+function toggleGraph(id) {
+  if (props.usedCards.graphs.has(id)) return
 
-  selectedWordId.value = id
+  const index = selectedGraphs.value.indexOf(id)
+  if (index > -1) {
+    // 已选中，取消选择
+    selectedGraphs.value.splice(index, 1)
+  } else if (selectedGraphs.value.length < props.requiredCount) {
+    // 未选中且未达到上限，添加选择
+    selectedGraphs.value.push(id)
+  }
+}
+
+// 切换字卡选择
+function toggleWord(id) {
+  if (props.usedCards.words.has(id)) return
+
+  const index = selectedWords.value.indexOf(id)
+  if (index > -1) {
+    // 已选中，取消选择
+    selectedWords.value.splice(index, 1)
+  } else if (selectedWords.value.length < props.requiredCount) {
+    // 未选中且未达到上限，添加选择
+    selectedWords.value.push(id)
+  }
+}
+
+// 进入下一步（选择字卡）
+function nextStep() {
+  if (selectedGraphs.value.length === props.requiredCount) {
+    currentStep.value = 'word'
+  }
+}
+
+// 返回上一步
+function prevStep() {
   currentStep.value = 'graph'
 }
 
-// 选择图卡
-function selectGraph(id) {
-  if (selectedGraphId.value) return // 已选择，不能再选
-  if (props.usedCards.graphs.has(id)) return // 已使用的卡牌，不能再选
-
-  selectedGraphId.value = id
-  emit('complete', {
-    wordId: selectedWordId.value,
-    graphId: selectedGraphId.value
-  })
-  resetState()
+// 完成选择
+function completeSelection() {
+  if (selectedWords.value.length === props.requiredCount) {
+    emit('complete', {
+      graphs: [...selectedGraphs.value],
+      words: [...selectedWords.value]
+    })
+    resetState()
+  }
 }
 
 // 关闭模态窗口
 function handleClose() {
-  emit('close')
+  emit('cancel')  // 改为 cancel 事件，让父组件决定是否返回主界面
   resetState()
 }
 
@@ -191,6 +256,21 @@ function getGraphPath(id) {
   color: var(--text-primary);
 }
 
+.header-info {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.selection-count {
+  font-size: 16px;
+  color: var(--accent);
+  font-weight: 500;
+  padding: 8px 16px;
+  background: var(--bg-secondary);
+  border-radius: 20px;
+}
+
 .close-btn {
   width: 40px;
   height: 40px;
@@ -231,28 +311,35 @@ function getGraphPath(id) {
   aspect-ratio: 2/3;
   perspective: 1000px;
   cursor: pointer;
+  position: relative;
 }
 
 .card-item--disabled {
-  opacity: 0.5;
+  opacity: 0.3;
   cursor: not-allowed;
 }
 
-.card-item--disabled:hover .card-back {
+.card-item--disabled:hover .card-inner {
   transform: none;
-  box-shadow: 0 4px 8px var(--shadow-light);
 }
 
 .card-inner {
   position: relative;
   width: 100%;
   height: 100%;
-  transition: transform 0.6s;
-  transform-style: preserve-3d;
+  transition: transform 0.3s ease;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 4px 8px var(--shadow-light);
 }
 
-.card-item--flipped .card-inner {
-  transform: rotateY(180deg);
+.card-item:hover:not(.card-item--disabled) .card-inner {
+  transform: scale(1.05);
+  box-shadow: 0 8px 16px var(--shadow-medium);
+}
+
+.card-item--selected .card-inner {
+  box-shadow: 0 0 0 3px var(--accent), 0 8px 16px var(--shadow-medium);
 }
 
 .card-back,
@@ -260,35 +347,37 @@ function getGraphPath(id) {
   position: absolute;
   width: 100%;
   height: 100%;
-  backface-visibility: hidden;
   border-radius: 8px;
   overflow: hidden;
-  box-shadow: 0 4px 8px var(--shadow-light);
+  backface-visibility: hidden;
+  transition: all 0.6s ease;
 }
 
 .card-back {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.3s ease;
+  background: white;
+  transform: rotateY(0deg);
 }
 
-.card-item:hover .card-back {
-  box-shadow: 0 8px 16px var(--shadow-medium);
-  transform: scale(1.05);
-}
-
-.card-back-pattern {
-  font-size: 32px;
-  font-weight: bold;
-  color: white;
-  opacity: 0.9;
+.card-back img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .card-front {
   background: white;
   transform: rotateY(180deg);
+  opacity: 0;
+}
+
+.card-item--selected .card-back {
+  transform: rotateY(-180deg);
+  opacity: 0;
+}
+
+.card-item--selected .card-front {
+  transform: rotateY(0deg);
+  opacity: 1;
 }
 
 .card-front img {
@@ -297,20 +386,70 @@ function getGraphPath(id) {
   object-fit: cover;
 }
 
-.selected-preview {
-  position: fixed;
-  bottom: 40px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 16px 32px;
+.selected-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 28px;
+  height: 28px;
   background: var(--accent);
   color: white;
-  border-radius: 50px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: bold;
+  z-index: 10;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.modal-footer {
+  padding: 20px 32px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  flex-shrink: 0;
+  background: var(--bg-secondary);
+}
+
+.action-btn {
+  padding: 14px 32px;
+  border-radius: 30px;
   font-size: 16px;
   font-weight: 500;
-  box-shadow: 0 8px 16px var(--shadow-medium);
-  animation: slideUp 0.3s ease;
-  display: none;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: 2px solid var(--border-color);
+}
+
+.action-btn.primary {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+
+.action-btn.primary:hover:not(:disabled) {
+  background: #555;
+  border-color: #555;
+  transform: translateY(-2px);
+}
+
+.action-btn.primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.action-btn.secondary {
+  background: white;
+  color: var(--text-primary);
+}
+
+.action-btn.secondary:hover {
+  background: var(--bg-secondary);
+  transform: translateY(-2px);
 }
 
 /* 模态窗口过渡动画 */
@@ -351,6 +490,15 @@ function getGraphPath(id) {
 
   .modal-body {
     padding: 20px;
+  }
+
+  .modal-footer {
+    flex-direction: column;
+    padding: 16px 20px;
+  }
+
+  .action-btn {
+    width: 100%;
   }
 }
 </style>

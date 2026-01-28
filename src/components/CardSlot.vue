@@ -3,14 +3,18 @@
     class="card-slot"
     :class="{
       'card-slot--empty': !locked,
-      'card-slot--filled': locked
+      'card-slot--filled': locked,
+      'card-slot--drag-over': isDragOver
     }"
     :style="slotStyle"
     @click="handleClick"
+    @dragover="handleDragOver"
+    @dragleave="handleDragLeave"
+    @drop="handleDrop"
   >
-    <div v-if="!locked" class="slot-placeholder">
+    <div v-if="!wordId && !graphId" class="slot-placeholder">
       <div class="placeholder-icon">+</div>
-      <div class="placeholder-text">点击抽牌</div>
+      <div class="placeholder-text">拖拽配对到此处</div>
       <div class="placeholder-label">{{ label }}</div>
     </div>
 
@@ -22,7 +26,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
 import CardDisplay from './CardDisplay.vue'
 
 const props = defineProps({
@@ -52,13 +56,16 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['click'])
+const emit = defineEmits(['click', 'drop-pair', 'drop-graph'])
+
+// 拖拽状态
+const isDragOver = ref(false)
 
 // 计算槽位位置样式
 const slotStyle = computed(() => ({
   left: `${props.position.x}%`,
   top: `${props.position.y}%`,
-  transform: 'translate(-50%, -50%)'
+  transform: isDragOver.value ? 'translate(-50%, -50%) scale(1.08)' : 'translate(-50%, -50%)'
 }))
 
 function handleClick() {
@@ -66,13 +73,48 @@ function handleClick() {
     emit('click', props.index)
   }
 }
+
+function handleDragOver(e) {
+  // 空槽位可以接收配对卡牌
+  if (props.locked) return
+  e.preventDefault()
+  e.dataTransfer.dropEffect = 'move'
+  isDragOver.value = true
+}
+
+function handleDragLeave() {
+  isDragOver.value = false
+}
+
+function handleDrop(e) {
+  e.preventDefault()
+  isDragOver.value = false
+
+  try {
+    const data = JSON.parse(e.dataTransfer.getData('application/json'))
+
+    if (data.type === 'cardPair') {
+      // 配对卡牌拖入空槽位
+      if (!props.locked) {
+        emit('drop-pair', {
+          slotIndex: props.index,
+          pairId: data.pairId,
+          graphId: data.graphId,
+          wordId: data.wordId
+        })
+      }
+    }
+  } catch (err) {
+    console.error('拖拽数据解析失败:', err)
+  }
+}
 </script>
 
 <style scoped>
 .card-slot {
   position: absolute;
-  width: 240px;
-  height: 340px;
+  width: 300px;
+  height: 425px;
   cursor: pointer;
   transition: all 0.3s ease;
 }
@@ -86,12 +128,19 @@ function handleClick() {
 .card-slot--empty:hover {
   border-color: var(--accent);
   background: white;
-  transform: translate(-50%, -50%) scale(1.05);
   box-shadow: 0 8px 16px var(--shadow-light);
+}
+
+.card-slot--drag-over {
+  border-color: var(--accent);
+  border-style: solid;
+  background: rgba(102, 102, 102, 0.1);
+  box-shadow: 0 0 0 4px rgba(102, 102, 102, 0.2), 0 12px 24px var(--shadow-medium);
 }
 
 .card-slot--filled {
   border: none;
+  cursor: default;
 }
 
 .slot-placeholder {
@@ -111,7 +160,8 @@ function handleClick() {
   transition: all 0.3s ease;
 }
 
-.card-slot--empty:hover .placeholder-icon {
+.card-slot--empty:hover .placeholder-icon,
+.card-slot--drag-over .placeholder-icon {
   color: var(--accent);
   transform: scale(1.2);
 }
@@ -136,6 +186,27 @@ function handleClick() {
   box-shadow: 0 8px 24px var(--shadow-medium);
 }
 
+.slot-content--partial {
+  border: 3px dashed var(--accent);
+  background: rgba(102, 102, 102, 0.05);
+}
+
+.slot-hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(102, 102, 102, 0.9);
+  color: white;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 10;
+}
+
 .slot-label {
   position: absolute;
   bottom: -30px;
@@ -150,8 +221,8 @@ function handleClick() {
 /* 响应式 */
 @media (max-width: 1024px) {
   .card-slot {
-    width: 180px;
-    height: 255px;
+    width: 220px;
+    height: 312px;
   }
 }
 </style>

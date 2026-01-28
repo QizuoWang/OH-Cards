@@ -9,17 +9,35 @@ export function useScreenshot() {
     }
 
     try {
-      // 只获取卡牌内容区域，排除头部和底部
-      const boardContent = elementRef.value.querySelector('.board-content')
-      
-      const canvas = await html2canvas(boardContent || elementRef.value, {
+      // 获取截图区域 - 优先使用 .screenshot-area，否则使用 .board-content
+      const targetElement = elementRef.value.querySelector('.screenshot-area')
+        || elementRef.value.querySelector('.board-content')
+        || elementRef.value
+
+      // 获取元素的实际尺寸和位置
+      const rect = targetElement.getBoundingClientRect()
+
+      const canvas = await html2canvas(targetElement, {
         backgroundColor: '#ffffff',
-        scale: 3, // 更高清的截图分辨率
+        scale: 2,
         logging: false,
-        useCORS: true, // 允许跨域图片
+        useCORS: true,
         allowTaint: true,
-        windowHeight: boardContent?.scrollHeight || 800,
-        windowWidth: boardContent?.scrollWidth || 1200
+        // 精确设置截图区域
+        x: 0,
+        y: 0,
+        width: rect.width,
+        height: rect.height,
+        scrollX: 0,
+        scrollY: 0,
+        // 忽略某些元素
+        ignoreElements: (element) => {
+          // 忽略操作栏和暂存区
+          return element.classList?.contains('action-bar')
+            || element.classList?.contains('card-staging')
+            || element.classList?.contains('card-browser-modal')
+            || element.classList?.contains('draw-modal')
+        }
       })
 
       // 转换为图片并下载

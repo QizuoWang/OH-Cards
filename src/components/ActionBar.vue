@@ -1,5 +1,6 @@
 <template>
-  <div class="action-bar">
+  <!-- 左上角按钮组 -->
+  <div class="action-group action-group--left">
     <button class="action-btn" @click="$emit('back')" title="返回牌阵选择">
       <span class="btn-icon">←</span>
       <span class="btn-text">返回</span>
@@ -8,6 +9,14 @@
     <button class="action-btn" @click="$emit('reset')" title="重置当前牌阵">
       <span class="btn-icon">↻</span>
       <span class="btn-text">重置</span>
+    </button>
+  </div>
+
+  <!-- 右上角按钮组 -->
+  <div class="action-group action-group--right">
+    <button class="action-btn" @click="$emit('browse')" title="浏览所有卡片">
+      <span class="btn-icon">🎴</span>
+      <span class="btn-text">浏览卡片</span>
     </button>
 
     <button class="action-btn" @click="$emit('save')" title="保存为图片">
@@ -18,23 +27,29 @@
 </template>
 
 <script setup>
-defineEmits(['back', 'reset', 'save'])
+defineEmits(['back', 'reset', 'browse', 'save'])
 </script>
 
 <style scoped>
-.action-bar {
+.action-group {
   position: fixed;
-  bottom: 30px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 20px;
   display: flex;
-  gap: 20px;
-  padding: 15px 30px;
+  gap: 12px;
+  z-index: 100;
+  padding: 12px 16px;
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
-  border-radius: 50px;
+  border-radius: 30px;
   box-shadow: 0 4px 12px var(--shadow-medium);
-  z-index: 100;
+}
+
+.action-group--left {
+  left: 20px;
+}
+
+.action-group--right {
+  right: 20px;
 }
 
 .action-btn {
@@ -75,10 +90,18 @@ defineEmits(['back', 'reset', 'save'])
 
 /* 响应式 */
 @media (max-width: 768px) {
-  .action-bar {
-    bottom: 20px;
-    gap: 10px;
-    padding: 10px 20px;
+  .action-group {
+    top: 12px;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .action-group--left {
+    left: 12px;
+  }
+
+  .action-group--right {
+    right: 12px;
   }
 
   .action-btn {

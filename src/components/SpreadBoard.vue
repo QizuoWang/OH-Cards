@@ -5,7 +5,7 @@
       <p class="board-description">{{ spread.description }}</p>
     </div>
 
-    <div class="board-content">
+    <div class="board-content screenshot-area">
       <CardSlot
         v-for="slot in slots"
         :key="slot.index"
@@ -15,32 +15,53 @@
         :locked="slot.locked"
         :label="slot.position.label"
         :position="slot.position"
-        @click="handleSlotClick"
+        @drop-pair="handleDropPair"
+        @drop-graph="handleDropGraph"
       />
     </div>
+
+    <!-- 卡牌暂存区 -->
+    <CardStaging
+      :graphs="stagingCards.graphs"
+      :words="stagingCards.words"
+      :pairs="cardPairs"
+      :requiredCount="spread.slots"
+      @create-pair="handleCreatePair"
+      @unpair-all="handleUnpairAll"
+    />
 
     <ActionBar
       @back="handleBack"
       @reset="handleReset"
+      @browse="showBrowser = true"
       @save="handleSave"
     />
 
+    <!-- 抽牌模态窗口 -->
     <DrawModal
       :visible="showDrawModal"
-      :slotIndex="currentDrawingSlot"
-      :usedCards="getUsedCards()"
+      :requiredCount="spread.slots"
+      :usedCards="usedCards"
       @complete="handleDrawComplete"
-      @close="handleDrawClose"
+      @cancel="handleDrawCancel"
+      @close="showDrawModal = false"
+    />
+
+    <!-- 卡片浏览器 -->
+    <CardBrowser
+      :visible="showBrowser"
+      @close="showBrowser = false"
     />
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import CardSlot from './CardSlot.vue'
 import ActionBar from './ActionBar.vue'
 import DrawModal from './DrawModal.vue'
-import { useCardDeck } from '../composables/useCardDeck.js'
+import CardStaging from './CardStaging.vue'
+import CardBrowser from './CardBrowser.vue'
 import { useScreenshot } from '../composables/useScreenshot.js'
 
 const props = defineProps({
@@ -51,61 +72,81 @@ const props = defineProps({
   slots: {
     type: Array,
     required: true
+  },
+  stagingCards: {
+    type: Object,
+    required: true
+  },
+  cardPairs: {
+    type: Array,
+    required: true
+  },
+  usedCards: {
+    type: Object,
+    required: true
   }
 })
 
-const emit = defineEmits(['back', 'reset', 'updateSlot'])
-
-// 卡牌堆管理
-const { drawWord, drawGraph, resetDeck } = useCardDeck()
+const emit = defineEmits([
+  'back',
+  'reset',
+  'addToStaging',
+  'createPair',
+  'placePairToSlot',
+  'unpairAll'
+])
 
 // 截图功能
 const { captureElement } = useScreenshot()
 
-// 抽牌模态窗口状态
+// 模态窗口状态
 const showDrawModal = ref(false)
-const currentDrawingSlot = ref(null)
+const showBrowser = ref(false)
 
 // 桌面引用（用于截图）
 const boardRef = ref(null)
 
-// 点击槽位
-function handleSlotClick(slotIndex) {
-  if (props.slots[slotIndex].locked) return
+// 进入牌阵时自动弹出抽牌窗口
+onMounted(() => {
+  // 如果暂存区没有卡牌，自动打开抽牌窗口
+  if (props.stagingCards.graphs.length === 0 && props.stagingCards.words.length === 0) {
+    showDrawModal.value = true
+  }
+})
 
-  currentDrawingSlot.value = slotIndex
-  showDrawModal.value = true
+// 抽牌完成 - 图卡和字卡都放入暂存区
+function handleDrawComplete({ graphs, words }) {
+  emit('addToStaging', graphs, words)
+  showDrawModal.value = false
 }
 
-// 获取已使用的卡牌
-function getUsedCards() {
-  const usedWords = new Set()
-  const usedGraphs = new Set()
-  
-  props.slots.forEach(slot => {
-    if (slot.locked) {
-      if (slot.wordId) usedWords.add(slot.wordId)
-      if (slot.graphId) usedGraphs.add(slot.graphId)
-    }
-  })
-  
-  return {
-    words: usedWords,
-    graphs: usedGraphs
+// 抽牌取消 - 如果暂存区为空，返回主界面
+function handleDrawCancel() {
+  if (props.stagingCards.graphs.length === 0 && props.stagingCards.words.length === 0) {
+    emit('back')
+  } else {
+    showDrawModal.value = false
   }
 }
 
-// 抽牌完成
-function handleDrawComplete({ wordId, graphId }) {
-  emit('updateSlot', currentDrawingSlot.value, wordId, graphId)
-  showDrawModal.value = false
-  currentDrawingSlot.value = null
+// 创建配对
+function handleCreatePair({ graphId, wordId }) {
+  emit('createPair', graphId, wordId)
 }
 
-// 关闭抽牌窗口
-function handleDrawClose() {
-  showDrawModal.value = false
-  currentDrawingSlot.value = null
+// 放置配对到槽位
+function handleDropPair({ slotIndex, pairId }) {
+  emit('placePairToSlot', slotIndex, pairId)
+}
+
+// 放置图卡到槽位（保留兼容性，但不再使用）
+function handleDropGraph({ slotIndex, graphId }) {
+  console.log('handleDropGraph called but not used in new flow')
+}
+
+// 取消所有配对
+function handleUnpairAll() {
+  emit('unpairAll')
 }
 
 // 返回
@@ -118,8 +159,9 @@ function handleBack() {
 // 重置
 function handleReset() {
   if (confirm('确定要重置当前牌阵吗？')) {
-    resetDeck()
     emit('reset')
+    // 重置后自动弹出抽牌窗口
+    showDrawModal.value = true
   }
 }
 
@@ -127,7 +169,6 @@ function handleReset() {
 async function handleSave() {
   const success = await captureElement(boardRef, `${props.spread.name}_牌阵`)
   if (success) {
-    // 可以添加成功提示
     console.log('保存成功')
   } else {
     alert('保存失败，请重试')
@@ -138,10 +179,11 @@ async function handleSave() {
 <style scoped>
 .spread-board {
   width: 100%;
-  height: 100vh;
+  min-height: 100vh;
   background: var(--bg-primary);
   position: relative;
-  overflow: hidden;
+  overflow-x: hidden;
+  padding-bottom: 280px; /* 为暂存区和操作栏留出空间 */
 }
 
 .board-header {
@@ -166,8 +208,13 @@ async function handleSave() {
 .board-content {
   position: relative;
   width: 100%;
-  height: calc(100vh - 200px);
+  height: calc(100vh - 380px);
   padding: 40px;
+  min-height: 400px;
+}
+
+.screenshot-area {
+  background: var(--bg-primary);
 }
 
 /* 响应式 */
@@ -185,7 +232,7 @@ async function handleSave() {
   }
 
   .board-content {
-    height: calc(100vh - 180px);
+    height: calc(100vh - 350px);
     padding: 30px;
   }
 }
