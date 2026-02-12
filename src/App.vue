@@ -1,16 +1,24 @@
 <template>
   <div id="app">
-    <!-- 牌阵选择器 -->
-    <SpreadSelector
-      v-if="appState === 'selector'"
-      @select="handleSpreadSelect"
+    <!-- 卡牌套装选择器 -->
+    <DeckSelector
+      v-if="appState === 'deckSelection'"
+      @select="handleDeckSelect"
+    />
+
+    <!-- 卡牌对数选择器 -->
+    <PairCountSelector
+      v-if="appState === 'pairSelection'"
+      :selectedDeck="selectedDeck"
+      @back="handleBackToDeckSelection"
+      @select="handlePairCountSelect"
     />
 
     <!-- 牌阵桌面 -->
     <SpreadBoard
       v-if="appState === 'board'"
       :spread="currentSpread"
-      :slots="slots"
+      :placedPairs="placedPairs"
       :stagingCards="stagingCards"
       :cardPairs="cardPairs"
       :usedCards="usedCards"
@@ -19,25 +27,30 @@
       @reset="handleReset"
       @addToStaging="handleAddToStaging"
       @createPair="handleCreatePair"
-      @placePairToSlot="handlePlacePairToSlot"
-      @unpairAllIncludingSlots="handleUnpairAllIncludingSlots"
+      @placePairOnCanvas="handlePlacePairOnCanvas"
+      @updatePlacedPairPosition="handleUpdatePlacedPairPosition"
+      @removePlacedPair="handleRemovePlacedPair"
+      @unpairAllIncludingPlaced="handleUnpairAllIncludingPlaced"
     />
   </div>
 </template>
 
 <script setup>
 import { ref } from 'vue'
-import SpreadSelector from './components/SpreadSelector.vue'
+import DeckSelector from './components/DeckSelector.vue'
+import PairCountSelector from './components/PairCountSelector.vue'
 import SpreadBoard from './components/SpreadBoard.vue'
 import { useSpread } from './composables/useSpread.js'
 
-// 应用状态：'selector' | 'board'
-const appState = ref('selector')
+// 应用状态：'deckSelection' | 'pairSelection' | 'board'
+const appState = ref('deckSelection')
+const selectedDeck = ref(null)
+const selectedPairCount = ref(null)
 
 // 牌阵管理
 const {
   currentSpread,
-  slots,
+  placedPairs,
   stagingCards,
   cardPairs,
   usedCards,
@@ -45,19 +58,34 @@ const {
   setSpread,
   addToStaging,
   createPair,
-  removePair,
+  placePairOnCanvas,
+  updatePlacedPairPosition,
+  removePlacedPair,
   unpairAll,
-  unpairAllIncludingSlots,
-  placePairToSlot,
-  placeWordToSlot,
-  placeGraphToSlot,
+  unpairAllIncludingPlaced,
   resetSpread,
-  clearSpread
+  clearSpread,
+  createDynamicSpread
 } = useSpread()
 
-// 选择牌阵
-function handleSpreadSelect(spread) {
-  setSpread(spread)
+// 选择卡牌套装
+function handleDeckSelect(deck) {
+  selectedDeck.value = deck
+  appState.value = 'pairSelection'
+}
+
+// 返回卡牌套装选择
+function handleBackToDeckSelection() {
+  selectedDeck.value = null
+  appState.value = 'deckSelection'
+}
+
+// 选择卡牌对数
+function handlePairCountSelect(pairCount) {
+  selectedPairCount.value = pairCount
+  // 创建动态牌阵
+  const dynamicSpread = createDynamicSpread(pairCount, selectedDeck.value.name)
+  setSpread(dynamicSpread)
   appState.value = 'board'
 }
 
@@ -71,20 +99,32 @@ function handleCreatePair(graphId, wordId) {
   createPair(graphId, wordId)
 }
 
-// 放置配对到槽位
-function handlePlacePairToSlot(slotIndex, pairId) {
-  placePairToSlot(slotIndex, pairId)
+// 放置配对到画布
+function handlePlacePairOnCanvas({ pairId, x, y }) {
+  placePairOnCanvas(pairId, x, y)
 }
 
-// 取消所有配对（包括槽位中的）
-function handleUnpairAllIncludingSlots() {
-  unpairAllIncludingSlots()
+// 更新已放置配对的位置
+function handleUpdatePlacedPairPosition({ pairId, x, y }) {
+  updatePlacedPairPosition(pairId, x, y)
+}
+
+// 移除已放置的配对
+function handleRemovePlacedPair(pairId) {
+  removePlacedPair(pairId)
+}
+
+// 取消所有配对（包括已放置）
+function handleUnpairAllIncludingPlaced() {
+  unpairAllIncludingPlaced()
 }
 
 // 返回选择器
 function handleBack() {
   clearSpread()
-  appState.value = 'selector'
+  selectedDeck.value = null
+  selectedPairCount.value = null
+  appState.value = 'deckSelection'
 }
 
 // 重置牌阵

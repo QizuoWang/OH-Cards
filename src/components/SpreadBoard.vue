@@ -5,19 +5,25 @@
       <p class="board-description">{{ spread.description }}</p>
     </div>
 
-    <div class="board-content screenshot-area">
-      <CardSlot
-        v-for="slot in slots"
-        :key="slot.index"
-        :index="slot.index"
-        :wordId="slot.wordId"
-        :graphId="slot.graphId"
-        :locked="slot.locked"
-        :label="slot.position.label"
-        :position="slot.position"
-        @drop-pair="handleDropPair"
-        @drop-graph="handleDropGraph"
+    <!-- 自由画布区域 -->
+    <div class="board-canvas screenshot-area" @dragover="handleDragOver" @drop="handleDrop">
+      <!-- 网格背景 -->
+      <div class="canvas-grid"></div>
+      
+      <!-- 已放置的配对卡牌 -->
+      <PlacedPair
+        v-for="pair in placedPairs"
+        :key="pair.id"
+        :pair="pair"
+        :maxPairs="spread.pairCount || spread.slots"
+        @update-position="handleUpdatePairPosition"
+        @remove="handleRemovePlacedPair"
       />
+
+      <!-- 空状态消息 -->
+      <div v-if="placedPairs.length === 0" class="canvas-empty">
+        <p>从下方暂存区拖拽配对到此处</p>
+      </div>
     </div>
 
     <!-- 卡牌暂存区 -->
@@ -58,7 +64,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import CardSlot from './CardSlot.vue'
+import PlacedPair from './PlacedPair.vue'
 import ActionBar from './ActionBar.vue'
 import DrawModal from './DrawModal.vue'
 import CardStaging from './CardStaging.vue'
@@ -70,7 +76,7 @@ const props = defineProps({
     type: Object,
     required: true
   },
-  slots: {
+  placedPairs: {
     type: Array,
     required: true
   },
@@ -97,8 +103,10 @@ const emit = defineEmits([
   'reset',
   'addToStaging',
   'createPair',
-  'placePairToSlot',
-  'unpairAllIncludingSlots'
+  'placePairOnCanvas',
+  'updatePlacedPairPosition',
+  'removePlacedPair',
+  'unpairAllIncludingPlaced'
 ])
 
 // 截图功能
@@ -110,6 +118,10 @@ const showBrowser = ref(false)
 
 // 桌面引用（用于截图）
 const boardRef = ref(null)
+const boardCanvasRef = ref(null)
+
+// 拖拽状态
+const draggedPairId = ref(null)
 
 // 进入牌阵时自动弹出抽牌窗口
 onMounted(() => {
@@ -117,6 +129,7 @@ onMounted(() => {
   if (props.stagingCards.graphs.length === 0 && props.stagingCards.words.length === 0) {
     showDrawModal.value = true
   }
+  boardCanvasRef.value = boardRef.value?.querySelector('.board-canvas')
 })
 
 // 抽牌完成 - 图卡和字卡都放入暂存区
@@ -139,19 +152,58 @@ function handleCreatePair({ graphId, wordId }) {
   emit('createPair', graphId, wordId)
 }
 
-// 放置配对到槽位
-function handleDropPair({ slotIndex, pairId }) {
-  emit('placePairToSlot', slotIndex, pairId)
+// 处理拖拽悬停
+function handleDragOver(e) {
+  e.preventDefault()
+  e.dataTransfer.dropEffect = 'move'
+  e.currentTarget.classList.add('drag-over')
 }
 
-// 放置图卡到槽位（保留兼容性，但不再使用）
-function handleDropGraph({ slotIndex, graphId }) {
-  console.log('handleDropGraph called but not used in new flow')
+// 处理放置配对到画布
+function handleDrop(e) {
+  e.preventDefault()
+  e.currentTarget.classList.remove('drag-over')
+
+  try {
+    const data = JSON.parse(e.dataTransfer.getData('application/json'))
+    
+    if (data.type === 'cardPair') {
+      const canvas = e.currentTarget
+      const rect = canvas.getBoundingClientRect()
+      
+      // 计算相对于canvas的位置（百分比）
+      const x = ((e.clientX - rect.left) / rect.width) * 100
+      const y = ((e.clientY - rect.top) / rect.height) * 100
+      
+      // 确保在边界内
+      const clampedX = Math.max(0, Math.min(100, x))
+      const clampedY = Math.max(0, Math.min(100, y))
+      
+      // 放置配对
+      emit('placePairOnCanvas', {
+        pairId: data.pairId,
+        x: clampedX,
+        y: clampedY
+      })
+    }
+  } catch (err) {
+    console.error('Drop error:', err)
+  }
+}
+
+// 更新已放置配对的位置
+function handleUpdatePairPosition(data) {
+  emit('updatePlacedPairPosition', data)
+}
+
+// 移除已放置的配对
+function handleRemovePlacedPair(pairId) {
+  emit('removePlacedPair', pairId)
 }
 
 // 取消所有配对
 function handleUnpairAll() {
-  emit('unpairAllIncludingSlots')
+  emit('unpairAllIncludingPlaced')
 }
 
 // 返回
@@ -210,12 +262,48 @@ async function handleSave() {
   color: var(--text-secondary);
 }
 
-.board-content {
+.board-canvas {
   position: relative;
-  width: 100%;
+  width: calc(100% - 80px);
   height: calc(100vh - 380px);
-  padding: 40px;
+  margin: 20px 40px;
   min-height: 400px;
+  border: 2px dashed var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-primary);
+  transition: all 0.3s ease;
+}
+
+.board-canvas.drag-over {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.05);
+}
+
+.canvas-grid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: 
+    linear-gradient(var(--border-color) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border-color) 1px, transparent 1px);
+  background-size: 50px 50px;
+  pointer-events: none;
+  opacity: 0.1;
+  border-radius: 10px;
+}
+
+.canvas-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 18px;
+  pointer-events: none;
+  opacity: 0.6;
 }
 
 .screenshot-area {
@@ -236,9 +324,10 @@ async function handleSave() {
     font-size: 14px;
   }
 
-  .board-content {
+  .board-canvas {
     height: calc(100vh - 350px);
-    padding: 30px;
+    margin: 15px 30px;
+    width: calc(100% - 60px);
   }
 }
 </style>

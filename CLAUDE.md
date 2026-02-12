@@ -18,12 +18,12 @@ No testing framework configured. Consider adding Vitest for unit tests.
 ```
 src/
 ├── components/          # Vue components
-│   ├── SpreadSelector.vue    # Main screen: choose card spread layout
-│   ├── SpreadBoard.vue       # Game board with card slots
-│   ├── CardSlot.vue          # Individual slot for card placement
+│   ├── DeckSelector.vue      # First screen: choose card deck (OH-Cards active)
+│   ├── PairCountSelector.vue # Second screen: choose 1-20 pairs
+│   ├── SpreadBoard.vue       # Game board with free-form canvas
+│   ├── PlacedPair.vue        # Draggable pair on canvas (400x575px)
 │   ├── DrawModal.vue         # Modal for drawing cards
 │   ├── CardDisplay.vue       # Displays word+graph card combination
-│   ├── CardPair.vue          # Paired card component
 │   ├── CardBrowser.vue       # Browse available cards
 │   ├── CardStaging.vue       # Staging area for selected cards
 │   └── ActionBar.vue         # Top bar with back/reset/save buttons
@@ -50,9 +50,10 @@ public/Cards/
 
 ### Key Logic
 - **Card Drawing**: `DrawModal.vue` - Manual card selection with shuffled display order (Fisher-Yates shuffle on each modal open)
-- **State Management**: `useSpread.js` - Manages slots, staging area, card pairing, and placement
-- **Spread Config**: `spreads.js` - Defines layouts (positions, slot count, labels)
-- **Screenshot**: `useScreenshot.js` - Exports current spread to PNG using html2canvas
+- **State Management**: `useSpread.js` - Manages placedPairs (free-form canvas), staging area, card pairing, and free positioning
+- **Dynamic Spreads**: `createDynamicSpread()` - Generates canvas layouts based on pair count (1-20+)
+- **Sandbox Mode**: `PlacedPair.vue` + `SpreadBoard.vue` - Free-form canvas where pairs (400×575px) can be dragged anywhere
+- **Screenshot**: `useScreenshot.js` - Exports current canvas to PNG using html2canvas
 - **Card Shuffling**: Cards are shuffled each time the draw modal opens, providing random display order while maintaining manual selection
 - **Note**: `useCardDeck.js` exists but is not currently used (legacy code for sequential drawing)
 
@@ -102,6 +103,19 @@ public/Cards/
 
 ## Architecture Notes
 
+### User Flow (v2.0: Deck + Sandbox Mode)
+```
+DeckSelector → select deck (OH-Cards active, others "Coming Soon")
+    ↓
+PairCountSelector → select 1-20 pairs (presets: 1-6, or custom range)
+    ↓
+SpreadBoard (Canvas Mode) → manages:
+    - DrawModal (select cards from 88-card deck)
+    - CardStaging (stage selected cards, create pairs)
+    - PlacedPair (drag to canvas, reposition freely)
+    - ActionBar (save, reset, back)
+```
+
 ### Two-Step Card Drawing
 OH Cards require drawing in sequence:
 1. Select graph card from shuffled deck (cards appear in random order each time)
@@ -110,16 +124,14 @@ OH Cards require drawing in sequence:
 
 **Implementation**: `DrawModal.vue` shuffles the display order using Fisher-Yates algorithm whenever the modal opens, ensuring variety while maintaining manual selection control.
 
-### State Flow
-```
-SpreadSelector → select spread
-    ↓
-SpreadBoard → manages:
-    - CardBrowser (select cards)
-    - CardStaging (stage selected cards)
-    - CardPair (pair word+graph)
-    - CardSlot (place pairs in spread)
-```
+### Sandbox Mode (New in v2.0)
+- **Canvas-based**: Free-form 100% width × 650px display area (on boards ≥1024px) with dashed border
+- **Grid background**: 50px grid pattern for reference (10% opacity)
+- **Draggable pairs**: 400×575px cards that can be moved anywhere on canvas
+- **Position tracking**: Each pair stores x, y coordinates as percentages of canvas
+- **Flexible layout**: Supports 1-20+ pairs (unlike old fixed spreads of 1/3/4)
+- **Drag behavior**: Pairs can be freely repositioned after placement
+- **Removal**: Hover over pair to reveal × button, click to return cards to staging
 
 ### Composable Pattern
 Reusable logic extracted to composables:
