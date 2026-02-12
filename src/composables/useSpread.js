@@ -101,6 +101,47 @@ export function useSpread() {
     cardPairs.value = []
   }
 
+  // 取消单个槽位的配对（返回暂存区）
+  function unpairSlot(slotIndex) {
+    if (slotIndex >= 0 && slotIndex < slots.value.length) {
+      const slot = slots.value[slotIndex]
+      if (slot.locked && slot.wordId && slot.graphId) {
+        // Return cards to staging
+        stagingCards.value.graphs.push(slot.graphId)
+        stagingCards.value.words.push(slot.wordId)
+
+        // Clear slot
+        slots.value[slotIndex] = {
+          ...slot,
+          wordId: null,
+          graphId: null,
+          locked: false
+        }
+      }
+    }
+  }
+
+  // 取消所有配对（包括槽位中的）
+  function unpairAllIncludingSlots() {
+    // Unpair staging pairs
+    unpairAll()
+
+    // Unpair all slots
+    slots.value.forEach((slot, index) => {
+      if (slot.locked && slot.wordId && slot.graphId) {
+        stagingCards.value.graphs.push(slot.graphId)
+        stagingCards.value.words.push(slot.wordId)
+
+        slots.value[index] = {
+          ...slot,
+          wordId: null,
+          graphId: null,
+          locked: false
+        }
+      }
+    })
+  }
+
   // 放置配对到槽位
   function placePairToSlot(slotIndex, pairId) {
     const pairIndex = cardPairs.value.findIndex(p => p.id === pairId)
@@ -150,6 +191,15 @@ export function useSpread() {
   // 获取已填充的槽位数量
   const filledSlots = computed(() => {
     return slots.value.filter(slot => slot.locked).length
+  })
+
+  // 检查是否有配对的卡牌（暂存区或槽位中）
+  const hasPairedCards = computed(() => {
+    // Check staging pairs
+    if (cardPairs.value.length > 0) return true
+
+    // Check slots with cards
+    return slots.value.some(slot => slot.locked && slot.wordId && slot.graphId)
   })
 
   // 获取已使用的卡牌（用于禁用已选卡牌）
@@ -215,6 +265,8 @@ export function useSpread() {
     createPair,
     removePair,
     unpairAll,
+    unpairSlot,
+    unpairAllIncludingSlots,
     placePairToSlot,
     placeWordToSlot,
     placeGraphToSlot,
@@ -223,6 +275,7 @@ export function useSpread() {
     clearSpread,
     isComplete,
     filledSlots,
+    hasPairedCards,
     usedCards
   }
 }

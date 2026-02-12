@@ -14,7 +14,7 @@
           <!-- 第一步：选择图卡 -->
           <div v-if="currentStep === 'graph'" class="card-grid">
             <div
-              v-for="id in 88"
+              v-for="id in shuffledGraphIds"
               :key="`graph-${id}`"
               class="card-item"
               :class="{
@@ -25,7 +25,7 @@
             >
               <div class="card-inner">
                 <div class="card-back">
-                  <img src="/images/graph_backside.jpg" alt="图卡背面" />
+                  <img :src="getGraphBacksidePath()" alt="图卡背面" />
                 </div>
                 <div class="card-front">
                   <img :src="getGraphPath(id)" alt="图卡" />
@@ -40,7 +40,7 @@
           <!-- 第二步：选择字卡 -->
           <div v-if="currentStep === 'word'" class="card-grid">
             <div
-              v-for="id in 88"
+              v-for="id in shuffledWordIds"
               :key="`word-${id}`"
               class="card-item"
               :class="{
@@ -51,7 +51,7 @@
             >
               <div class="card-inner">
                 <div class="card-back">
-                  <img src="/images/word_backside.jpg" alt="字卡背面" />
+                  <img :src="getWordBacksidePath()" alt="字卡背面" />
                 </div>
                 <div class="card-front">
                   <img :src="getWordPath(id)" alt="字卡" />
@@ -96,6 +96,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import { getWordPath, getGraphPath, getWordBacksidePath, getGraphBacksidePath } from '../config/cardPaths.js'
 
 const props = defineProps({
   visible: {
@@ -118,6 +119,8 @@ const emit = defineEmits(['complete', 'close', 'cancel'])
 const currentStep = ref('graph')
 const selectedGraphs = ref([])
 const selectedWords = ref([])
+const shuffledGraphIds = ref([])
+const shuffledWordIds = ref([])
 
 // 当前步骤标题
 const currentStepTitle = computed(() => {
@@ -145,6 +148,20 @@ function resetState() {
   currentStep.value = 'graph'
   selectedGraphs.value = []
   selectedWords.value = []
+
+  // Shuffle card display order
+  shuffledGraphIds.value = shuffleArray([...Array(88)].map((_, i) => i + 1))
+  shuffledWordIds.value = shuffleArray([...Array(88)].map((_, i) => i + 1))
+}
+
+// Fisher-Yates shuffle algorithm
+function shuffleArray(array) {
+  const shuffled = [...array]
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+  }
+  return shuffled
 }
 
 // 切换图卡选择
@@ -202,16 +219,6 @@ function completeSelection() {
 function handleClose() {
   emit('cancel')  // 改为 cancel 事件，让父组件决定是否返回主界面
   resetState()
-}
-
-// 获取字卡路径
-function getWordPath(id) {
-  return `/images/words/${id}.png`
-}
-
-// 获取图卡路径
-function getGraphPath(id) {
-  return `/images/graphs/${id}.jpg`
 }
 </script>
 

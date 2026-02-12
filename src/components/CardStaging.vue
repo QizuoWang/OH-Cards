@@ -58,12 +58,12 @@
         <div class="section-header">
           <h4 class="section-title">已配对 ({{ pairs.length }}/{{ requiredCount }})</h4>
           <button
-            v-if="pairs.length > 0"
+            v-if="hasPairedCards"
             class="unpair-btn"
             @click="$emit('unpair-all')"
-            title="取消所有配对"
+            title="取消所有配对（包括已放置的卡牌）"
           >
-            取消配对
+            取消所有配对
           </button>
         </div>
         <div class="card-list">
@@ -104,6 +104,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import CardDisplay from './CardDisplay.vue'
+import { getWordPath, getGraphPath } from '../config/cardPaths.js'
 
 const props = defineProps({
   graphs: {
@@ -121,6 +122,10 @@ const props = defineProps({
   requiredCount: {
     type: Number,
     default: 1
+  },
+  hasPairedCards: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -218,16 +223,6 @@ function showPairPreview(pair, event) {
 // 隐藏预览
 function hidePreview() {
   previewCard.value = null
-}
-
-// 获取字卡路径
-function getWordPath(id) {
-  return `/images/words/${id}.png`
-}
-
-// 获取图卡路径
-function getGraphPath(id) {
-  return `/images/graphs/${id}.jpg`
 }
 </script>
 

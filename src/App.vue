@@ -14,12 +14,13 @@
       :stagingCards="stagingCards"
       :cardPairs="cardPairs"
       :usedCards="usedCards"
+      :hasPairedCards="hasPairedCards"
       @back="handleBack"
       @reset="handleReset"
       @addToStaging="handleAddToStaging"
       @createPair="handleCreatePair"
       @placePairToSlot="handlePlacePairToSlot"
-      @unpairAll="handleUnpairAll"
+      @unpairAllIncludingSlots="handleUnpairAllIncludingSlots"
     />
   </div>
 </template>
@@ -40,11 +41,13 @@ const {
   stagingCards,
   cardPairs,
   usedCards,
+  hasPairedCards,
   setSpread,
   addToStaging,
   createPair,
   removePair,
   unpairAll,
+  unpairAllIncludingSlots,
   placePairToSlot,
   placeWordToSlot,
   placeGraphToSlot,
@@ -73,9 +76,9 @@ function handlePlacePairToSlot(slotIndex, pairId) {
   placePairToSlot(slotIndex, pairId)
 }
 
-// 取消所有配对
-function handleUnpairAll() {
-  unpairAll()
+// 取消所有配对（包括槽位中的）
+function handleUnpairAllIncludingSlots() {
+  unpairAllIncludingSlots()
 }
 
 // 返回选择器

@@ -26,6 +26,7 @@
       :words="stagingCards.words"
       :pairs="cardPairs"
       :requiredCount="spread.slots"
+      :hasPairedCards="hasPairedCards"
       @create-pair="handleCreatePair"
       @unpair-all="handleUnpairAll"
     />
@@ -84,6 +85,10 @@ const props = defineProps({
   usedCards: {
     type: Object,
     required: true
+  },
+  hasPairedCards: {
+    type: Boolean,
+    required: true
   }
 })
 
@@ -93,7 +98,7 @@ const emit = defineEmits([
   'addToStaging',
   'createPair',
   'placePairToSlot',
-  'unpairAll'
+  'unpairAllIncludingSlots'
 ])
 
 // 截图功能
@@ -146,7 +151,7 @@ function handleDropGraph({ slotIndex, graphId }) {
 
 // 取消所有配对
 function handleUnpairAll() {
-  emit('unpairAll')
+  emit('unpairAllIncludingSlots')
 }
 
 // 返回

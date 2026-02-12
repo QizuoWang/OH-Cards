@@ -18,6 +18,8 @@
 </template>
 
 <script setup>
+import { getWordPath, getGraphPath } from '../config/cardPaths.js'
+
 const props = defineProps({
   wordId: {
     type: Number,
@@ -33,16 +35,6 @@ const props = defineProps({
     validator: (value) => ['normal', 'small'].includes(value)
   }
 })
-
-// 获取字卡路径
-function getWordPath(id) {
-  return `/images/words/${id}.png`
-}
-
-// 获取图卡路径
-function getGraphPath(id) {
-  return `/images/graphs/${id}.jpg`
-}
 
 // 图片加载错误处理
 function handleImageError(e) {

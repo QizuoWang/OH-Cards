@@ -66,6 +66,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import { getWordPath, getGraphPath } from '../config/cardPaths.js'
 
 defineProps({
   visible: {
@@ -81,14 +82,6 @@ const activeTab = ref('graphs')
 // 悬停预览
 const previewCard = ref(null)
 const previewStyle = ref({})
-
-function getGraphPath(id) {
-  return `/images/graphs/${id}.jpg`
-}
-
-function getWordPath(id) {
-  return `/images/words/${id}.png`
-}
 
 // 显示预览
 function showPreview(type, cardId, event) {

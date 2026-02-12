@@ -19,6 +19,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import { getWordPath, getGraphPath } from '../config/cardPaths.js'
 
 const props = defineProps({
   pair: {
@@ -48,14 +49,6 @@ function handleDragStart(e) {
 
 function handleDragEnd() {
   isDragging.value = false
-}
-
-function getGraphPath(id) {
-  return `/images/graphs/${id}.jpg`
-}
-
-function getWordPath(id) {
-  return `/images/words/${id}.png`
 }
 </script>
 

@@ -54,9 +54,11 @@ npm run preview
 ### 2. 抽牌流程
 
 1. **点击空槽位**：点击任意空的卡槽
-2. **选择字卡**：从88张背面朝上的字卡中点击任意一张
-3. **选择图卡**：自动切换到图卡堆，从88张图卡中点击任意一张
+2. **选择图卡**：从88张背面朝上的图卡中点击任意一张（每次打开顺序随机）
+3. **选择字卡**：自动切换到字卡堆，从88张字卡中点击任意一张（每次打开顺序随机）
 4. **查看结果**：图卡会叠加在字卡中央，组合显示在槽位中
+
+> 💡 **随机显示**：每次打开抽牌窗口，卡牌都会以随机顺序排列，增加抽牌的多样性和趣味性。
 
 ### 3. 操作功能
 
@@ -85,9 +87,14 @@ OH 卡是一种心理投射工具，由两部分组成：
 ```
 OhCards/
 ├── public/
-│   └── images/
-│       ├── graphs/           # 88张图卡 (JPG)
-│       └── words/            # 88张字卡 (PNG)
+│   └── Cards/
+│       ├── OH-Cards/
+│       │   ├── word/              # 88张字卡 (PNG) + back.jpg
+│       │   └── graph/             # 88张图卡 (JPG) + back.jpg
+│       ├── Morena/                # 未来扩展卡组
+│       ├── Persona/               # 未来扩展卡组
+│       ├── Personita/             # 未来扩展卡组
+│       └── Resilo/                # 未来扩展卡组
 ├── src/
 │   ├── components/
 │   │   ├── SpreadSelector.vue      # 牌阵选择器
@@ -101,7 +108,8 @@ OhCards/
 │   │   ├── useSpread.js            # 牌阵状态管理
 │   │   └── useScreenshot.js        # 截图功能
 │   ├── config/
-│   │   └── spreads.js              # 牌阵配置
+│   │   ├── spreads.js              # 牌阵配置
+│   │   └── cardPaths.js            # 卡牌路径配置
 │   ├── App.vue                     # 根组件
 │   ├── main.js                     # 应用入口
 │   └── style.css                   # 全局样式
@@ -112,9 +120,9 @@ OhCards/
 
 ## 🎯 核心功能实现
 
-### 洗牌算法
+### 卡牌随机显示
 
-使用 Fisher-Yates 洗牌算法确保真随机：
+每次打开抽牌窗口时，使用 Fisher-Yates 洗牌算法随机排列卡牌显示顺序：
 
 ```javascript
 function shuffleArray(array) {
@@ -127,12 +135,17 @@ function shuffleArray(array) {
 }
 ```
 
+这确保了：
+- 每次打开抽牌窗口，卡牌位置都不同
+- 用户仍可自由选择任意卡牌
+- 增加抽牌的随机性和趣味性
+
 ### 两步抽牌
 
 OH 卡的特殊规则：
 
-1. 先从字卡堆抽取一张
-2. 再从图卡堆抽取一张
+1. 先从图卡堆选择一张
+2. 再从字卡堆选择一张
 3. 图卡叠加在字卡上显示
 
 ### 卡牌叠加
@@ -166,8 +179,9 @@ OH 卡的特殊规则：
 
 1. **无后端**：所有状态仅在浏览器内存中，刷新页面会丢失
 2. **桌面优先**：最佳体验分辨率 1920x1080
-3. **资源路径**：卡牌图片位于 `public/images/` 目录
+3. **资源路径**：卡牌图片位于 `public/Cards/` 目录
 4. **图片格式**：字卡为 PNG，图卡为 JPG
+5. **多卡组支持**：已预留 Morena、Persona、Personita、Resilo 等卡组扩展位置
 
 ## 🔧 开发说明
 
@@ -200,6 +214,33 @@ export const SPREADS = {
   --text-primary: #333333;
   --accent: #666666;
   /* ... */
+}
+```
+
+### 添加新卡组
+
+编辑 `src/config/cardPaths.js` 添加新卡组配置：
+
+```javascript
+export const CARD_DECKS = {
+  // ... 现有卡组
+  NEW_DECK: {
+    id: 'new-deck',
+    name: '新卡组',
+    basePath: '/Cards/NewDeck',
+    word: {
+      path: '/Cards/NewDeck/word',
+      extension: '.png',
+      count: 88,
+      backside: '/Cards/NewDeck/word/back.jpg'
+    },
+    graph: {
+      path: '/Cards/NewDeck/graph',
+      extension: '.jpg',
+      count: 88,
+      backside: '/Cards/NewDeck/graph/back.jpg'
+    }
+  }
 }
 ```
 
