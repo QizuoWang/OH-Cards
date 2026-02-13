@@ -4,6 +4,7 @@
       v-if="wordId"
       :src="getWordPath(wordId)"
       class="word-card"
+      draggable="false"
       alt="字卡"
       @error="handleImageError"
     />
@@ -11,6 +12,7 @@
       v-if="graphId"
       :src="getGraphPath(graphId)"
       class="graph-card"
+      draggable="false"
       alt="图卡"
       @error="handleImageError"
     />

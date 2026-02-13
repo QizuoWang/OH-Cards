@@ -2,10 +2,17 @@
   <div
     class="placed-pair"
     :style="pairStyle"
+    draggable="true"
     @dragstart="handleDragStart"
     @dragend="handleDragEnd"
+    @dragover="handleDragOver"
+    @drop="handleDropOnCard"
   >
-    <CardDisplay :wordId="pair.wordId" :graphId="pair.graphId" class="pair-display" />
+    <CardDisplay 
+      :wordId="pair.wordId" 
+      :graphId="pair.graphId" 
+      class="pair-display" 
+    />
     <button class="remove-btn" @click.stop="$emit('remove', pair.id)" title="拆分配对">
       ×
     </button>
@@ -25,16 +32,21 @@ const props = defineProps({
   maxPairs: {
     type: Number,
     default: 4
+  },
+  isUnpaired: {
+    type: Boolean,
+    default: false
   }
 })
 
-const emit = defineEmits(['update-position', 'remove'])
+const emit = defineEmits(['update-position', 'remove', 'pair-with', 'pair-staging-with-board'])
 
 const isDragging = ref(false)
 const startX = ref(0)
 const startY = ref(0)
 const offsetX = ref(0)
 const offsetY = ref(0)
+const dragOverTarget = ref(null)
 
 // 计算动态尺寸
 const computedSize = computed(() => {
@@ -53,7 +65,8 @@ const pairStyle = computed(() => ({
   top: `${props.pair.y}%`,
   opacity: isDragging.value ? 0.7 : 1,
   width: `${computedSize.value.width}px`,
-  height: `${computedSize.value.height}px`
+  height: `${computedSize.value.height}px`,
+  borderColor: dragOverTarget.value ? 'var(--accent)' : 'transparent'
 }))
 
 function handleDragStart(e) {
@@ -67,36 +80,86 @@ function handleDragStart(e) {
 
   e.dataTransfer.effectAllowed = 'move'
   e.dataTransfer.setData('application/json', JSON.stringify({
-    type: 'placedPair',
-    pairId: props.pair.id
+    type: props.isUnpaired ? 'unpairedCardOnBoard' : 'placedPair',
+    pairId: props.pair.id,
+    cardId: props.pair.cardId,
+    cardType: props.pair.cardType
   }))
 }
 
 function handleDragEnd(e) {
   isDragging.value = false
   
-  // Calculate new position based on where it was dropped
-  const deltaX = e.clientX - startX.value
-  const deltaY = e.clientY - startY.value
+  // Check dragOverTarget BEFORE clearing it
+  // If dragOverTarget is null or equals this card's ID, it's a position drag
+  // If it's a different card's ID, it's a pairing operation (handled by drop handler)
+  const wasPositionDrag = dragOverTarget.value === null || dragOverTarget.value === props.pair.id
   
-  if (deltaX !== 0 || deltaY !== 0) {
-    // Get the container element to calculate percentage
-    const boardContent = e.target.closest('.board-canvas')
-    if (boardContent) {
-      const rect = boardContent.getBoundingClientRect()
-      const newX = ((offsetX.value * rect.width / 100 + deltaX) / rect.width) * 100
-      const newY = ((offsetY.value * rect.height / 100 + deltaY) / rect.height) * 100
-      
-      // Clamp to bounds
-      const clampedX = Math.max(0, Math.min(100, newX))
-      const clampedY = Math.max(0, Math.min(100, newY))
-      
-      emit('update-position', {
-        pairId: props.pair.id,
-        x: clampedX,
-        y: clampedY
+  if (wasPositionDrag) {
+    // Calculate new position based on where it was dropped
+    const deltaX = e.clientX - startX.value
+    const deltaY = e.clientY - startY.value
+    
+    if (deltaX !== 0 || deltaY !== 0) {
+      // Get the container element to calculate percentage
+      const boardContent = e.target.closest('.board-canvas')
+      if (boardContent) {
+        const rect = boardContent.getBoundingClientRect()
+        const newX = ((offsetX.value * rect.width / 100 + deltaX) / rect.width) * 100
+        const newY = ((offsetY.value * rect.height / 100 + deltaY) / rect.height) * 100
+        
+        emit('update-position', {
+          pairId: props.pair.id,
+          x: newX,
+          y: newY
+        })
+      }
+    }
+  }
+  
+  dragOverTarget.value = null
+}
+
+function handleDragOver(e) {
+  e.preventDefault()
+  e.dataTransfer.dropEffect = 'move'
+  dragOverTarget.value = props.pair.id
+}
+
+function handleDropOnCard(e) {
+  e.preventDefault()
+  e.stopPropagation()
+  dragOverTarget.value = null
+
+  try {
+    const data = JSON.parse(e.dataTransfer.getData('application/json'))
+    
+    // 情况1：板上未配对卡片拖到另一张未配对卡片
+    if ((data.type === 'unpairedCardOnBoard' || data.cardId) && props.isUnpaired && data.pairId !== props.pair.id) {
+      emit('pair-with', {
+        sourceId: data.pairId,
+        targetId: props.pair.id
       })
     }
+    
+    // 情况2：暂存区卡片拖到板上的未配对卡片
+    if (data.type === 'unpairedCard' && props.isUnpaired && data.cardId) {
+      // 检查是否可以配对（一个是图卡，一个是字卡）
+      const draggedCardType = data.cardType // 'graph' or 'word'
+      const targetCardType = props.pair.cardType // 'graph' or 'word'
+      
+      if (draggedCardType !== targetCardType) {
+        // 可以配对
+        emit('pair-staging-with-board', {
+          stagingCardId: data.cardId,
+          stagingCardType: data.cardType,
+          boardCardId: props.pair.id,
+          boardCardType: props.pair.cardType
+        })
+      }
+    }
+  } catch (err) {
+    // Not a valid pairing operation
   }
 }
 </script>
@@ -108,6 +171,8 @@ function handleDragEnd(e) {
   transition: opacity 0.2s ease;
   transform: translate(-50%, -50%);
   border-radius: 8px;
+  border: 3px solid transparent;
+  transition: all 0.2s ease;
 }
 
 .placed-pair:active {

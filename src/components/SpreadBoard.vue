@@ -10,7 +10,20 @@
       <!-- 网格背景 -->
       <div class="canvas-grid"></div>
       
-      <!-- 已放置的配对卡牌 -->
+      <!-- 未配对卡牌 -->
+      <PlacedPair
+        v-for="card in unpairedCardsOnBoard"
+        :key="card.id"
+        :pair="formatUnpairedCard(card)"
+        :maxPairs="spread.pairCount || spread.slots"
+        :isUnpaired="true"
+        @update-position="handleUpdatePairPosition"
+        @remove="handleRemoveUnpairedCard"
+        @pair-with="handlePairCards"
+        @pair-staging-with-board="handlePairStagingWithBoard"
+      />
+      
+      <!-- 已配对卡牌 -->
       <PlacedPair
         v-for="pair in placedPairs"
         :key="pair.id"
@@ -21,8 +34,8 @@
       />
 
       <!-- 空状态消息 -->
-      <div v-if="placedPairs.length === 0" class="canvas-empty">
-        <p>从下方暂存区拖拽配对到此处</p>
+      <div v-if="placedPairs.length === 0 && unpairedCardsOnBoard.length === 0" class="canvas-empty">
+        <p>从下方暂存区拖拽卡牌到此处，然后配对</p>
       </div>
     </div>
 
@@ -30,11 +43,8 @@
     <CardStaging
       :graphs="stagingCards.graphs"
       :words="stagingCards.words"
-      :pairs="cardPairs"
-      :requiredCount="spread.slots"
-      :hasPairedCards="hasPairedCards"
-      @create-pair="handleCreatePair"
-      @unpair-all="handleUnpairAll"
+      @drag-start-unpaired-card="handleDragStartUnpairedCard"
+      @reset-all-cards="handleResetAllCards"
     />
 
     <ActionBar
@@ -47,7 +57,6 @@
     <!-- 抽牌模态窗口 -->
     <DrawModal
       :visible="showDrawModal"
-      :requiredCount="spread.slots"
       :usedCards="usedCards"
       @complete="handleDrawComplete"
       @cancel="handleDrawCancel"
@@ -84,9 +93,9 @@ const props = defineProps({
     type: Object,
     required: true
   },
-  cardPairs: {
+  unpairedCardsOnBoard: {
     type: Array,
-    required: true
+    default: () => []
   },
   usedCards: {
     type: Object,
@@ -102,8 +111,10 @@ const emit = defineEmits([
   'back',
   'reset',
   'addToStaging',
-  'createPair',
-  'placePairOnCanvas',
+  'placeUnpairedCard',
+  'removeUnpairedCard',
+  'pairCardsOnBoard',
+  'pairStagingWithBoard',
   'updatePlacedPairPosition',
   'removePlacedPair',
   'unpairAllIncludingPlaced'
@@ -132,8 +143,26 @@ onMounted(() => {
   boardCanvasRef.value = boardRef.value?.querySelector('.board-canvas')
 })
 
+// 格式化未配对卡牌为PlacedPair格式
+function formatUnpairedCard(card) {
+  return {
+    id: card.id,
+    cardId: card.cardId,
+    cardType: card.cardType,
+    wordId: card.cardType === 'word' ? card.cardId : undefined,
+    graphId: card.cardType === 'graph' ? card.cardId : undefined,
+    x: card.x,
+    y: card.y
+  }
+}
+
 // 抽牌完成 - 图卡和字卡都放入暂存区
-function handleDrawComplete({ graphs, words }) {
+function handleDrawComplete({ graphs, words, graphCount, wordCount }) {
+  // 更新spread的pairCount基于实际选择的卡牌数
+  const cardCount = Math.max(graphCount || 0, wordCount || 0) || 1
+  props.spread.pairCount = cardCount
+  props.spread.slots = cardCount
+  
   emit('addToStaging', graphs, words)
   showDrawModal.value = false
 }
@@ -147,11 +176,6 @@ function handleDrawCancel() {
   }
 }
 
-// 创建配对
-function handleCreatePair({ graphId, wordId }) {
-  emit('createPair', graphId, wordId)
-}
-
 // 处理拖拽悬停
 function handleDragOver(e) {
   e.preventDefault()
@@ -159,7 +183,7 @@ function handleDragOver(e) {
   e.currentTarget.classList.add('drag-over')
 }
 
-// 处理放置配对到画布
+// 处理放置卡牌到画布
 function handleDrop(e) {
   e.preventDefault()
   e.currentTarget.classList.remove('drag-over')
@@ -167,7 +191,7 @@ function handleDrop(e) {
   try {
     const data = JSON.parse(e.dataTransfer.getData('application/json'))
     
-    if (data.type === 'cardPair') {
+    if (data.type === 'unpairedCard') {
       const canvas = e.currentTarget
       const rect = canvas.getBoundingClientRect()
       
@@ -179,11 +203,17 @@ function handleDrop(e) {
       const clampedX = Math.max(0, Math.min(100, x))
       const clampedY = Math.max(0, Math.min(100, y))
       
-      // 放置配对
-      emit('placePairOnCanvas', {
-        pairId: data.pairId,
+      // 计算卡牌大小（基于总对数）
+      const pairCount = props.spread.pairCount || props.spread.slots
+      const size = Math.max(180, 300 - Math.max(0, pairCount - 4) * 80)
+      
+      // 放置单个卡牌
+      emit('placeUnpairedCard', {
+        cardId: data.cardId,
+        cardType: data.cardType,
         x: clampedX,
-        y: clampedY
+        y: clampedY,
+        size: size
       })
     }
   } catch (err) {
@@ -197,13 +227,52 @@ function handleUpdatePairPosition(data) {
 }
 
 // 移除已放置的配对
-function handleRemovePlacedPair(pairId) {
-  emit('removePlacedPair', pairId)
+function handleRemovePlacedPair(itemId) {
+  // Check if it's an unpaired card or a paired card
+  if (props.unpairedCardsOnBoard.find(c => c.id === itemId)) {
+    // It's an unpaired card
+    handleRemoveUnpairedCard(itemId)
+  } else {
+    // It's a paired card
+    emit('removePlacedPair', itemId)
+  }
 }
 
-// 取消所有配对
-function handleUnpairAll() {
-  emit('unpairAllIncludingPlaced')
+// 移除未配对的卡牌（拆分回暂存区）
+function handleRemoveUnpairedCard(cardId) {
+  // This would need to be implemented in useSpread
+  // For now, we'll just remove the card from the board
+  const index = props.unpairedCardsOnBoard.findIndex(c => c.id === cardId)
+  if (index > -1) {
+    const card = props.unpairedCardsOnBoard[index]
+    // Emit to parent to handle the removal
+    emit('removeUnpairedCard', { cardId, cardType: card.cardType, originalCardId: card.cardId })
+  }
+}
+
+// 配对两张未配对的卡牌
+function handlePairCards({ sourceId, targetId }) {
+  emit('pairCardsOnBoard', {
+    card1Id: sourceId,
+    card2Id: targetId
+  })
+}
+
+// 暂存区卡牌拖到板上卡牌进行配对
+function handlePairStagingWithBoard({ stagingCardId, stagingCardType, boardCardId, boardCardType }) {
+  emit('pairStagingWithBoard', {
+    stagingCardId,
+    stagingCardType,
+    boardCardId,
+    boardCardType
+  })
+}
+
+// 重置所有卡牌回到暂存区
+function handleResetAllCards() {
+  if (confirm('确定要将所有卡牌重置回暂存区吗？')) {
+    emit('unpairAllIncludingPlaced')
+  }
 }
 
 // 返回
@@ -265,7 +334,7 @@ async function handleSave() {
 .board-canvas {
   position: relative;
   width: calc(100% - 80px);
-  height: calc(100vh - 380px);
+  height: calc(100vh - 280px);
   margin: 20px 40px;
   min-height: 400px;
   border: 2px dashed var(--border-color);

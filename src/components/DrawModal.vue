@@ -5,7 +5,7 @@
         <div class="modal-header">
           <h2 class="modal-title">{{ currentStepTitle }}</h2>
           <div class="header-info">
-            <span class="selection-count">已选 {{ currentSelectionCount }}/{{ requiredCount }}</span>
+            <span class="selection-count">已选 {{ currentSelectionCount }}</span>
             <button class="close-btn" @click="handleClose">×</button>
           </div>
         </div>
@@ -68,10 +68,9 @@
           <button
             v-if="currentStep === 'graph'"
             class="action-btn primary"
-            :disabled="selectedGraphs.length !== requiredCount"
             @click="nextStep"
           >
-            确认图卡 ({{ selectedGraphs.length }}/{{ requiredCount }})
+            下一步 (已选 {{ selectedGraphs.length }} 张)
           </button>
           <button
             v-if="currentStep === 'word'"
@@ -83,10 +82,9 @@
           <button
             v-if="currentStep === 'word'"
             class="action-btn primary"
-            :disabled="selectedWords.length !== requiredCount"
             @click="completeSelection"
           >
-            完成选择 ({{ selectedWords.length }}/{{ requiredCount }})
+            完成 (已选 {{ selectedWords.length }} 张)
           </button>
         </div>
       </div>
@@ -102,10 +100,6 @@ const props = defineProps({
   visible: {
     type: Boolean,
     default: false
-  },
-  requiredCount: {
-    type: Number,
-    default: 1
   },
   usedCards: {
     type: Object,
@@ -125,8 +119,8 @@ const shuffledWordIds = ref([])
 // 当前步骤标题
 const currentStepTitle = computed(() => {
   return currentStep.value === 'graph'
-    ? `第一步：选择 ${props.requiredCount} 张图卡`
-    : `第二步：选择 ${props.requiredCount} 张字卡`
+    ? `第一步：选择图卡（可选任意数量）`
+    : `第二步：选择字卡（可选任意数量）`
 })
 
 // 当前选择数量
@@ -172,8 +166,8 @@ function toggleGraph(id) {
   if (index > -1) {
     // 已选中，取消选择
     selectedGraphs.value.splice(index, 1)
-  } else if (selectedGraphs.value.length < props.requiredCount) {
-    // 未选中且未达到上限，添加选择
+  } else {
+    // 未选中，添加选择（无上限）
     selectedGraphs.value.push(id)
   }
 }
@@ -186,17 +180,15 @@ function toggleWord(id) {
   if (index > -1) {
     // 已选中，取消选择
     selectedWords.value.splice(index, 1)
-  } else if (selectedWords.value.length < props.requiredCount) {
-    // 未选中且未达到上限，添加选择
+  } else {
+    // 未选中，添加选择（无上限）
     selectedWords.value.push(id)
   }
 }
 
 // 进入下一步（选择字卡）
 function nextStep() {
-  if (selectedGraphs.value.length === props.requiredCount) {
-    currentStep.value = 'word'
-  }
+  currentStep.value = 'word'
 }
 
 // 返回上一步
@@ -206,13 +198,13 @@ function prevStep() {
 
 // 完成选择
 function completeSelection() {
-  if (selectedWords.value.length === props.requiredCount) {
-    emit('complete', {
-      graphs: [...selectedGraphs.value],
-      words: [...selectedWords.value]
-    })
-    resetState()
-  }
+  emit('complete', {
+    graphs: [...selectedGraphs.value],
+    words: [...selectedWords.value],
+    graphCount: selectedGraphs.value.length,
+    wordCount: selectedWords.value.length
+  })
+  resetState()
 }
 
 // 关闭模态窗口

@@ -3,24 +3,30 @@
     <div class="staging-header">
       <div class="header-left">
         <h3 class="staging-title">卡牌暂存区</h3>
-        <span class="staging-count">({{ totalCards }}/{{ requiredCount * 2 }})</span>
+        <span class="staging-count">({{ totalCards }})</span>
       </div>
-      <button class="toggle-btn" @click="isCollapsed = !isCollapsed">
-        {{ isCollapsed ? '显示' : '隐藏' }}
-      </button>
+      <div class="header-buttons">
+        <button v-if="!isCollapsed" class="reset-btn" @click="handleReset" title="重置所有卡牌">
+          重置
+        </button>
+        <button class="toggle-btn" @click="isCollapsed = !isCollapsed">
+          {{ isCollapsed ? '显示' : '隐藏' }}
+        </button>
+      </div>
     </div>
 
     <div v-show="!isCollapsed" class="staging-content">
       <!-- 图卡区域 -->
       <div class="card-section">
-        <h4 class="section-title">图卡 ({{ graphs.length }}/{{ requiredCount }})</h4>
+        <h4 class="section-title">图卡 ({{ graphs.length }})</h4>
         <div class="card-list">
           <div
             v-for="graphId in graphs"
             :key="`graph-${graphId}`"
             class="staging-card"
-            :class="{ 'card--selected': selectedGraph === graphId }"
-            @click="selectGraph(graphId)"
+            draggable="true"
+            @dragstart="handleDragStart($event, 'graph', graphId)"
+            @dragend="handleDragEnd"
             @mouseenter="showPreview('graph', graphId, $event)"
             @mouseleave="hidePreview"
           >
@@ -34,14 +40,15 @@
 
       <!-- 字卡区域 -->
       <div class="card-section">
-        <h4 class="section-title">字卡 ({{ words.length }}/{{ requiredCount }})</h4>
+        <h4 class="section-title">字卡 ({{ words.length }})</h4>
         <div class="card-list">
           <div
             v-for="wordId in words"
             :key="`word-${wordId}`"
             class="staging-card"
-            :class="{ 'card--selected': selectedWord === wordId }"
-            @click="selectWord(wordId)"
+            draggable="true"
+            @dragstart="handleDragStart($event, 'word', wordId)"
+            @dragend="handleDragEnd"
             @mouseenter="showPreview('word', wordId, $event)"
             @mouseleave="hidePreview"
           >
@@ -52,42 +59,10 @@
           </div>
         </div>
       </div>
-
-      <!-- 配对区域 -->
-      <div class="card-section">
-        <div class="section-header">
-          <h4 class="section-title">已配对 ({{ pairs.length }}/{{ requiredCount }})</h4>
-          <button
-            v-if="hasPairedCards"
-            class="unpair-btn"
-            @click="$emit('unpair-all')"
-            title="取消所有配对（包括已放置的卡牌）"
-          >
-            取消所有配对
-          </button>
-        </div>
-        <div class="card-list">
-          <div
-            v-for="pair in pairs"
-            :key="pair.id"
-            class="staging-pair"
-            draggable="true"
-            @dragstart="handleDragStart($event, pair)"
-            @dragend="handleDragEnd"
-            @mouseenter="showPairPreview(pair, $event)"
-            @mouseleave="hidePreview"
-          >
-            <CardDisplay :wordId="pair.wordId" :graphId="pair.graphId" />
-          </div>
-          <div v-if="pairs.length === 0" class="empty-placeholder">
-            点击图卡和字卡进行配对
-          </div>
-        </div>
-      </div>
     </div>
 
     <div v-show="!isCollapsed" class="staging-hint">
-      点击图卡或字卡高亮后，再点击另一种卡创建配对；拖拽配对到上方画布自由放置
+      拖拽图卡或字卡到上方画布，在画布上通过拖拽来配对
     </div>
 
     <!-- 悬停放大预览 -->
@@ -103,7 +78,6 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import CardDisplay from './CardDisplay.vue'
 import { getWordPath, getGraphPath } from '../config/cardPaths.js'
 
 const props = defineProps({
@@ -115,28 +89,16 @@ const props = defineProps({
     type: Array,
     default: () => []
   },
-  pairs: {
-    type: Array,
-    default: () => []
-  },
   requiredCount: {
     type: Number,
     default: 1
-  },
-  hasPairedCards: {
-    type: Boolean,
-    default: false
   }
 })
 
-const emit = defineEmits(['create-pair', 'unpair-all'])
+const emit = defineEmits(['drag-start-unpaired-card', 'reset-all-cards'])
 
 // 显隐状态
 const isCollapsed = ref(false)
-
-// 选中的图卡和字卡
-const selectedGraph = ref(null)
-const selectedWord = ref(null)
 
 // 拖拽状态
 const isDragging = ref(false)
@@ -147,58 +109,24 @@ const previewStyle = ref({})
 
 // 总卡片数
 const totalCards = computed(() => {
-  return props.graphs.length + props.words.length + props.pairs.length * 2
+  return props.graphs.length + props.words.length
 })
 
-// 选择图卡
-function selectGraph(graphId) {
-  if (selectedWord.value) {
-    // 如果已选字卡，创建配对
-    emit('create-pair', {
-      graphId,
-      wordId: selectedWord.value
-    })
-    selectedWord.value = null
-    previewCard.value = null  // 清除预览
-  } else {
-    // 否则高亮图卡
-    selectedGraph.value = graphId
-    selectedWord.value = null
-  }
-}
-
-// 选择字卡（创建配对）
-function selectWord(wordId) {
-  if (selectedGraph.value) {
-    // 如果已选图卡，创建配对
-    emit('create-pair', {
-      graphId: selectedGraph.value,
-      wordId
-    })
-    selectedGraph.value = null
-    previewCard.value = null  // 清除预览
-  } else {
-    // 否则高亮字卡
-    selectedWord.value = wordId
-    selectedGraph.value = null
-  }
-}
-
-// 开始拖拽配对
-function handleDragStart(e, pair) {
+// 开始拖拽未配对卡牌
+function handleDragStart(e, cardType, cardId) {
   isDragging.value = true
   e.dataTransfer.effectAllowed = 'move'
   e.dataTransfer.setData('application/json', JSON.stringify({
-    type: 'cardPair',
-    pairId: pair.id,
-    graphId: pair.graphId,
-    wordId: pair.wordId
+    type: 'unpairedCard',
+    cardType, // 'graph' or 'word'
+    cardId
   }))
 }
 
 // 结束拖拽
 function handleDragEnd() {
   isDragging.value = false
+  previewCard.value = null  // 清除预览
 }
 
 // 显示单卡预览
@@ -214,15 +142,14 @@ function showPreview(type, cardId, event) {
   }
 }
 
-// 显示配对预览
-function showPairPreview(pair, event) {
-  // 配对预览暂时不实现，因为需要显示两张卡
-  // 可以后续优化
-}
-
 // 隐藏预览
 function hidePreview() {
   previewCard.value = null
+}
+
+// 重置所有卡牌回到暂存区
+function handleReset() {
+  emit('reset-all-cards')
 }
 </script>
 
@@ -273,20 +200,42 @@ function hidePreview() {
   font-weight: 500;
 }
 
+.reset-btn {
+  padding: 6px 12px;
+  font-size: 13px;
+  background: var(--bg-primary);
+  border: 1px solid #ff6b6b;
+  border-radius: 4px;
+  color: #ff6b6b;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.reset-btn:hover {
+  background: #fff5f5;
+  color: #ff5252;
+  border-color: #ff5252;
+}
+
+.header-buttons {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
 .toggle-btn {
-  padding: 6px 16px;
+  padding: 6px 12px;
+  font-size: 13px;
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
-  border-radius: 20px;
-  font-size: 14px;
-  color: var(--text-primary);
+  border-radius: 4px;
+  color: var(--text-secondary);
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
 }
 
 .toggle-btn:hover {
-  background: var(--accent);
-  color: white;
+  color: var(--text-primary);
   border-color: var(--accent);
 }
 
@@ -304,35 +253,10 @@ function hidePreview() {
   min-width: 0;  /* 允许收缩 */
 }
 
-.section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .section-title {
   font-size: 14px;
   font-weight: 500;
   color: var(--text-secondary);
-}
-
-.unpair-btn {
-  padding: 4px 12px;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: 15px;
-  font-size: 12px;
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: all 0.3s ease;
-  white-space: nowrap;
-}
-
-.unpair-btn:hover {
-  background: var(--accent);
-  color: white;
-  border-color: var(--accent);
 }
 
 .card-list {
@@ -349,13 +273,17 @@ function hidePreview() {
 
 .staging-card {
   position: relative;
-  width: 90px;   /* 缩小：120 → 90 */
-  height: 128px; /* 缩小：170 → 128 */
+  width: 90px;   
+  height: 128px; 
   border-radius: 8px;
   overflow: hidden;
-  cursor: pointer;
+  cursor: grab;
   transition: all 0.3s ease;
   box-shadow: 0 4px 8px var(--shadow-light);
+}
+
+.staging-card:active {
+  cursor: grabbing;
 }
 
 .staging-card:hover {
@@ -368,31 +296,6 @@ function hidePreview() {
   height: 100%;
   object-fit: cover;
   pointer-events: none;
-}
-
-.card--selected {
-  border: 3px solid var(--accent);
-  box-shadow: 0 0 0 4px rgba(102, 102, 102, 0.2), 0 8px 16px var(--shadow-medium);
-}
-
-.staging-pair {
-  position: relative;
-  width: 90px;   /* 缩小：120 → 90 */
-  height: 128px; /* 缩小：170 → 128 */
-  border-radius: 8px;
-  overflow: hidden;
-  cursor: grab;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 8px var(--shadow-light);
-}
-
-.staging-pair:active {
-  cursor: grabbing;
-}
-
-.staging-pair:hover {
-  transform: translateY(-4px) scale(1.05);
-  box-shadow: 0 8px 16px var(--shadow-medium);
 }
 
 .empty-placeholder {
