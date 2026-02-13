@@ -38,11 +38,11 @@ const offsetY = ref(0)
 
 // 计算动态尺寸
 const computedSize = computed(() => {
-  // 基础宽度 400px，超过4对时开始缩小
-  const baseWidth = 400
+  // 基础宽度 300px，超过4对时开始缩小
+  const baseWidth = 300
   const minWidth = 180
-  // 每增加一对，减少 20px
-  const width = Math.max(minWidth, baseWidth - Math.max(0, props.maxPairs - 4) * 20)
+  // 每增加一对，减少 80px
+  const width = Math.max(minWidth, baseWidth - Math.max(0, props.maxPairs - 4) * 80)
   // 保持宽高比 400:575 ≈ 0.696
   const height = width * 1.4375
   return { width, height }
