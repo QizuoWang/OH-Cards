@@ -1,5 +1,8 @@
 <template>
-  <div class="card-display" :class="{ 'card-display--small': size === 'small' }">
+  <div class="card-display" :class="{ 
+    'card-display--small': size === 'small',
+    'card-display--graph-only': graphId && !wordId
+  }">
     <img
       v-if="wordId"
       :src="getWordPath(wordId)"
@@ -71,6 +74,17 @@ function handleImageError(e) {
   height: 60%;
   object-fit: contain;
   z-index: 2;
+}
+
+/* 当只有图卡（未配对）时，图卡应该填满容器，与字卡大小一致 */
+.card-display--graph-only .graph-card {
+  position: relative;
+  top: 0;
+  left: 0;
+  transform: none;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
 }
 
 /* 小尺寸样式 */

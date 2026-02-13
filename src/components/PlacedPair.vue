@@ -50,7 +50,18 @@ const dragOverTarget = ref(null)
 
 // 计算动态尺寸
 const computedSize = computed(() => {
-  // 基础宽度 300px，超过4对时开始缩小
+  // 如果是未配对的单卡，使用字卡尺寸（与配对容器相同大小）
+  // 这样图卡单独放置时与字卡大小一致
+  if (props.isUnpaired) {
+    // 使用存储的size（字卡尺寸），如果没有则计算字卡尺寸作为后备
+    const baseWidth = props.pair.size || 300
+    const minWidth = 180
+    const width = props.pair.size || Math.max(minWidth, 300 - Math.max(0, props.maxPairs - 4) * 80)
+    const height = width * 1.4375 // 保持宽高比 400:575 ≈ 0.696
+    return { width, height }
+  }
+  
+  // 配对卡牌：基础宽度 300px，超过4对时开始缩小（保持当前行为）
   const baseWidth = 300
   const minWidth = 180
   // 每增加一对，减少 80px

@@ -152,7 +152,8 @@ function formatUnpairedCard(card) {
     wordId: card.cardType === 'word' ? card.cardId : undefined,
     graphId: card.cardType === 'graph' ? card.cardId : undefined,
     x: card.x,
-    y: card.y
+    y: card.y,
+    size: card.size // Pass size for unpaired cards
   }
 }
 
