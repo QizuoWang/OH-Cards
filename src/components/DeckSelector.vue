@@ -47,26 +47,26 @@ const decks = ref([
   {
     id: 'morena',
     name: 'Morena',
-    description: '专注关系和人际的卡牌套装',
-    active: false
+    description: '关系与人际探索，包含88张图卡和22张文字卡',
+    active: true
   },
   {
     id: 'persona',
     name: 'Persona',
-    description: '探索个人特质和身份认同',
-    active: false
+    description: '个人特质与身份认同，包含77张面部卡和33张互动卡',
+    active: true
   },
   {
     id: 'personita',
     name: 'Personita',
-    description: '发现内在的个性和潜能',
-    active: false
+    description: '内在个性与潜能探索，包含77张肖像卡和44张情景卡',
+    active: true
   },
   {
     id: 'resilo',
     name: 'Resilo',
-    description: '增强韧性和应对能力',
-    active: false
+    description: '韧性与应对能力，包含99张动物卡和99张图片卡',
+    active: true
   }
 ])
 

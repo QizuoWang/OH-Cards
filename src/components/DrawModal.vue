@@ -11,53 +11,53 @@
         </div>
 
         <div class="modal-body">
-          <!-- 第一步：选择图卡 -->
-          <div v-if="currentStep === 'graph'" class="card-grid">
+          <!-- 第一步：选择第一种卡牌 -->
+          <div v-if="currentStep === type1Key" class="card-grid">
             <div
-              v-for="id in shuffledGraphIds"
-              :key="`graph-${id}`"
+              v-for="id in shuffledType1Ids"
+              :key="`${type1Key}-${id}`"
               class="card-item"
               :class="{
-                'card-item--selected': selectedGraphs.includes(id),
-                'card-item--disabled': usedCards.graphs.has(id)
+                'card-item--selected': selectedType1.includes(id),
+                'card-item--disabled': (usedCards[type1Key] || new Set()).has(id)
               }"
-              @click="toggleGraph(id)"
+              @click="toggleType1(id)"
             >
               <div class="card-inner">
                 <div class="card-back">
-                  <img :src="getGraphBacksidePath()" alt="图卡背面" />
+                  <img :src="getCardBacksidePath(type1Key, deck)" alt="卡牌背面" />
                 </div>
                 <div class="card-front">
-                  <img :src="getGraphPath(id)" alt="图卡" />
+                  <img :src="getCardPath(type1Key, id, deck)" alt="卡牌" />
                 </div>
-                <div v-if="selectedGraphs.includes(id)" class="selected-badge">
-                  {{ selectedGraphs.indexOf(id) + 1 }}
+                <div v-if="selectedType1.includes(id)" class="selected-badge">
+                  {{ selectedType1.indexOf(id) + 1 }}
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- 第二步：选择字卡 -->
-          <div v-if="currentStep === 'word'" class="card-grid">
+          <!-- 第二步：选择第二种卡牌 -->
+          <div v-if="currentStep === type2Key" class="card-grid">
             <div
-              v-for="id in shuffledWordIds"
-              :key="`word-${id}`"
+              v-for="id in shuffledType2Ids"
+              :key="`${type2Key}-${id}`"
               class="card-item"
               :class="{
-                'card-item--selected': selectedWords.includes(id),
-                'card-item--disabled': usedCards.words.has(id)
+                'card-item--selected': selectedType2.includes(id),
+                'card-item--disabled': (usedCards[type2Key] || new Set()).has(id)
               }"
-              @click="toggleWord(id)"
+              @click="toggleType2(id)"
             >
               <div class="card-inner">
                 <div class="card-back">
-                  <img :src="getWordBacksidePath()" alt="字卡背面" />
+                  <img :src="getCardBacksidePath(type2Key, deck)" alt="卡牌背面" />
                 </div>
                 <div class="card-front">
-                  <img :src="getWordPath(id)" alt="字卡" />
+                  <img :src="getCardPath(type2Key, id, deck)" alt="卡牌" />
                 </div>
-                <div v-if="selectedWords.includes(id)" class="selected-badge">
-                  {{ selectedWords.indexOf(id) + 1 }}
+                <div v-if="selectedType2.includes(id)" class="selected-badge">
+                  {{ selectedType2.indexOf(id) + 1 }}
                 </div>
               </div>
             </div>
@@ -66,25 +66,25 @@
 
         <div class="modal-footer">
           <button
-            v-if="currentStep === 'graph'"
+            v-if="currentStep === type1Key"
             class="action-btn primary"
             @click="nextStep"
           >
-            下一步 (已选 {{ selectedGraphs.length }} 张)
+            下一步 (已选 {{ selectedType1.length }} 张)
           </button>
           <button
-            v-if="currentStep === 'word'"
+            v-if="currentStep === type2Key"
             class="action-btn secondary"
             @click="prevStep"
           >
-            返回修改图卡
+            返回修改
           </button>
           <button
-            v-if="currentStep === 'word'"
+            v-if="currentStep === type2Key"
             class="action-btn primary"
             @click="completeSelection"
           >
-            完成 (已选 {{ selectedWords.length }} 张)
+            完成 (已选 {{ selectedType2.length }} 张)
           </button>
         </div>
       </div>
@@ -94,58 +94,78 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { getWordPath, getGraphPath, getWordBacksidePath, getGraphBacksidePath } from '../config/cardPaths.js'
+import { getCardPath, getCardBacksidePath, CARD_DECKS } from '../config/cardPaths.js'
 
 const props = defineProps({
   visible: {
     type: Boolean,
     default: false
   },
+  deck: {
+    type: Object,
+    default: () => CARD_DECKS.OH_CARDS
+  },
   usedCards: {
     type: Object,
-    default: () => ({ words: new Set(), graphs: new Set() })
+    default: () => ({})
   }
 })
 
 const emit = defineEmits(['complete', 'close', 'cancel'])
 
-// 当前步骤：'graph' | 'word'（先选图卡，再选字卡）
-const currentStep = ref('graph')
-const selectedGraphs = ref([])
-const selectedWords = ref([])
-const shuffledGraphIds = ref([])
-const shuffledWordIds = ref([])
+// 获取卡组的两种类型
+const type1Key = computed(() => props.deck?.types?.[0] ?? 'graph')
+const type2Key = computed(() => props.deck?.types?.[1] ?? 'word')
+
+// 获取当前步骤和对应的卡牌数据字典
+const currentStep = ref('graph') // 初始值，会在resetState中更新
+const selectedType1 = ref([])
+const selectedType2 = ref([])
+const shuffledType1Ids = ref([])
+const shuffledType2Ids = ref([])
 
 // 当前步骤标题
 const currentStepTitle = computed(() => {
-  return currentStep.value === 'graph'
-    ? `第一步：选择图卡（可选任意数量）`
-    : `第二步：选择字卡（可选任意数量）`
+  if (currentStep.value === type1Key.value) {
+    const folderName = props.deck[type1Key.value]?.path.split('/').pop() || type1Key.value
+    return `第一步：选择${folderName}卡（可选任意数量）`
+  } else {
+    const folderName = props.deck[type2Key.value]?.path.split('/').pop() || type2Key.value
+    return `第二步：选择${folderName}卡（可选任意数量）`
+  }
 })
 
 // 当前选择数量
 const currentSelectionCount = computed(() => {
-  return currentStep.value === 'graph'
-    ? selectedGraphs.value.length
-    : selectedWords.value.length
+  return currentStep.value === type1Key.value
+    ? selectedType1.value.length
+    : selectedType2.value.length
 })
 
-// 监听 visible 变化，重置状态
-watch(() => props.visible, (newVal) => {
-  if (newVal) {
+// 监听 visible 和 deck 变化，重置状态
+watch([() => props.visible, () => props.deck], ([newVisible]) => {
+  if (newVisible) {
     resetState()
   }
 })
 
 // 重置状态
 function resetState() {
-  currentStep.value = 'graph'
-  selectedGraphs.value = []
-  selectedWords.value = []
+  const type1Config = props.deck[type1Key.value]
+  const type2Config = props.deck[type2Key.value]
+  
+  const type1Count = type1Config?.count || 88
+  const type2Count = type2Config?.count || 88
+  const type1StartId = type1Config?.startId || 1
+  const type2StartId = type2Config?.startId || 1
 
-  // Shuffle card display order
-  shuffledGraphIds.value = shuffleArray([...Array(88)].map((_, i) => i + 1))
-  shuffledWordIds.value = shuffleArray([...Array(88)].map((_, i) => i + 1))
+  currentStep.value = type1Key.value
+  selectedType1.value = []
+  selectedType2.value = []
+
+  // Shuffle card display order based on actual card counts and starting IDs
+  shuffledType1Ids.value = shuffleArray([...Array(type1Count)].map((_, i) => type1StartId + i))
+  shuffledType2Ids.value = shuffleArray([...Array(type2Count)].map((_, i) => type2StartId + i))
 }
 
 // Fisher-Yates shuffle algorithm
@@ -158,58 +178,57 @@ function shuffleArray(array) {
   return shuffled
 }
 
-// 切换图卡选择
-function toggleGraph(id) {
-  if (props.usedCards.graphs.has(id)) return
+// 切换第一种卡牌选择
+function toggleType1(id) {
+  const usedSet = props.usedCards[type1Key.value] || new Set()
+  if (usedSet.has(id)) return
 
-  const index = selectedGraphs.value.indexOf(id)
+  const index = selectedType1.value.indexOf(id)
   if (index > -1) {
-    // 已选中，取消选择
-    selectedGraphs.value.splice(index, 1)
+    selectedType1.value.splice(index, 1)
   } else {
-    // 未选中，添加选择（无上限）
-    selectedGraphs.value.push(id)
+    selectedType1.value.push(id)
   }
 }
 
-// 切换字卡选择
-function toggleWord(id) {
-  if (props.usedCards.words.has(id)) return
+// 切换第二种卡牌选择
+function toggleType2(id) {
+  const usedSet = props.usedCards[type2Key.value] || new Set()
+  if (usedSet.has(id)) return
 
-  const index = selectedWords.value.indexOf(id)
+  const index = selectedType2.value.indexOf(id)
   if (index > -1) {
-    // 已选中，取消选择
-    selectedWords.value.splice(index, 1)
+    selectedType2.value.splice(index, 1)
   } else {
-    // 未选中，添加选择（无上限）
-    selectedWords.value.push(id)
+    selectedType2.value.push(id)
   }
 }
 
-// 进入下一步（选择字卡）
+// 进入下一步
 function nextStep() {
-  currentStep.value = 'word'
+  currentStep.value = type2Key.value
 }
 
 // 返回上一步
 function prevStep() {
-  currentStep.value = 'graph'
+  currentStep.value = type1Key.value
 }
 
 // 完成选择
 function completeSelection() {
-  emit('complete', {
-    graphs: [...selectedGraphs.value],
-    words: [...selectedWords.value],
-    graphCount: selectedGraphs.value.length,
-    wordCount: selectedWords.value.length
-  })
+  const result = {
+    [type1Key.value]: [...selectedType1.value],
+    [type2Key.value]: [...selectedType2.value],
+    [`${type1Key.value}Count`]: selectedType1.value.length,
+    [`${type2Key.value}Count`]: selectedType2.value.length
+  }
+  emit('complete', result)
   resetState()
 }
 
 // 关闭模态窗口
 function handleClose() {
-  emit('cancel')  // 改为 cancel 事件，让父组件决定是否返回主界面
+  emit('cancel')
   resetState()
 }
 </script>

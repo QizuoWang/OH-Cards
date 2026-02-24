@@ -78,7 +78,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { getWordPath, getGraphPath } from '../config/cardPaths.js'
+import { getCardPath, CARD_DECKS } from '../config/cardPaths.js'
 
 const props = defineProps({
   graphs: {
@@ -92,10 +92,26 @@ const props = defineProps({
   requiredCount: {
     type: Number,
     default: 1
+  },
+  deck: {
+    type: Object,
+    default: () => CARD_DECKS.OH_CARDS
   }
 })
 
 const emit = defineEmits(['drag-start-unpaired-card', 'reset-all-cards'])
+
+// 获取graph卡的路径（映射到第一种类型）
+function getGraphPath(id) {
+  const typeKey = props.deck.types[0] || 'graph'
+  return getCardPath(typeKey, id, props.deck)
+}
+
+// 获取word卡的路径（映射到第二种类型）
+function getWordPath(id) {
+  const typeKey = props.deck.types[1] || 'word'
+  return getCardPath(typeKey, id, props.deck)
+}
 
 // 显隐状态
 const isCollapsed = ref(false)

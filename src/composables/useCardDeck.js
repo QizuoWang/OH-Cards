@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { CARD_DECKS } from '../config/cardPaths.js'
 
 // Fisher-Yates 洗牌算法
 function shuffleArray(array) {
@@ -10,50 +11,72 @@ function shuffleArray(array) {
   return shuffled
 }
 
-// 创建1-88的数组
-function createDeck() {
-  return Array.from({ length: 88 }, (_, i) => i + 1)
+// 根据数量创建数组，支持自定义起始ID
+function createDeckArray(count, startId = 1) {
+  return Array.from({ length: count }, (_, i) => startId + i)
 }
 
-export function useCardDeck() {
-  // 字卡堆和图卡堆
-  const wordDeck = ref([])
-  const graphDeck = ref([])
+export function useCardDeck(deckConfig = CARD_DECKS.OH_CARDS) {
+  // 获取卡组的两种类型
+  const [type1Key, type2Key] = deckConfig.types
+  const type1Config = deckConfig[type1Key]
+  const type2Config = deckConfig[type2Key]
+
+  // 两种卡牌堆
+  const type1Deck = ref([])
+  const type2Deck = ref([])
 
   // 已抽取的卡牌索引
-  const wordIndex = ref(0)
-  const graphIndex = ref(0)
+  const type1Index = ref(0)
+  const type2Index = ref(0)
 
   // 初始化卡堆
   function initializeDeck() {
-    wordDeck.value = shuffleArray(createDeck())
-    graphDeck.value = shuffleArray(createDeck())
-    wordIndex.value = 0
-    graphIndex.value = 0
+    const type1StartId = type1Config.startId || 1
+    const type2StartId = type2Config.startId || 1
+    
+    type1Deck.value = shuffleArray(createDeckArray(type1Config.count, type1StartId))
+    type2Deck.value = shuffleArray(createDeckArray(type2Config.count, type2StartId))
+    type1Index.value = 0
+    type2Index.value = 0
   }
 
-  // 从字卡堆抽取一张
-  function drawWord() {
-    if (wordIndex.value >= wordDeck.value.length) {
+  // 从第一种卡牌堆抽取一张
+  function drawType1() {
+    if (type1Index.value >= type1Deck.value.length) {
       // 如果卡堆用完，重新洗牌
-      wordDeck.value = shuffleArray(createDeck())
-      wordIndex.value = 0
+      const startId = type1Config.startId || 1
+      type1Deck.value = shuffleArray(createDeckArray(type1Config.count, startId))
+      type1Index.value = 0
     }
-    const card = wordDeck.value[wordIndex.value]
-    wordIndex.value++
+    const card = type1Deck.value[type1Index.value]
+    type1Index.value++
     return card
   }
 
-  // 从图卡堆抽取一张
-  function drawGraph() {
-    if (graphIndex.value >= graphDeck.value.length) {
+  // 从第二种卡牌堆抽取一张
+  function drawType2() {
+    if (type2Index.value >= type2Deck.value.length) {
       // 如果卡堆用完，重新洗牌
-      graphDeck.value = shuffleArray(createDeck())
-      graphIndex.value = 0
+      const startId = type2Config.startId || 1
+      type2Deck.value = shuffleArray(createDeckArray(type2Config.count, startId))
+      type2Index.value = 0
     }
-    const card = graphDeck.value[graphIndex.value]
-    graphIndex.value++
+    const card = type2Deck.value[type2Index.value]
+    type2Index.value++
     return card
+  }
+
+  // 通用抽取方法
+  function drawCard(typeKey) {
+    if (typeKey === type1Key) {
+      return drawType1()
+    } else if (typeKey === type2Key) {
+      return drawType2()
+    } else {
+      console.warn(`Unknown card type: ${typeKey}`)
+      return null
+    }
   }
 
   // 重置卡堆
@@ -64,8 +87,8 @@ export function useCardDeck() {
   // 获取剩余卡牌数量
   function getRemainingCards() {
     return {
-      words: wordDeck.value.length - wordIndex.value,
-      graphs: graphDeck.value.length - graphIndex.value
+      [type1Key]: type1Deck.value.length - type1Index.value,
+      [type2Key]: type2Deck.value.length - type2Index.value
     }
   }
 
@@ -73,9 +96,14 @@ export function useCardDeck() {
   initializeDeck()
 
   return {
-    drawWord,
-    drawGraph,
+    drawType1,
+    drawType2,
+    drawCard,
     resetDeck,
-    getRemainingCards
+    getRemainingCards,
+    type1Key,
+    type2Key,
+    type1Config,
+    type2Config
   }
 }

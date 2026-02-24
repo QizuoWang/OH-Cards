@@ -9,43 +9,28 @@
 
         <div class="browser-tabs">
           <button
-            :class="{ active: activeTab === 'graphs' }"
-            @click="activeTab = 'graphs'"
+            v-for="(typeKey, index) in deck.types"
+            :key="index"
+            :class="{ active: activeTab === index }"
+            @click="activeTab = index"
           >
-            图卡 (88张)
-          </button>
-          <button
-            :class="{ active: activeTab === 'words' }"
-            @click="activeTab = 'words'"
-          >
-            字卡 (88张)
+            {{ getTypeLabel(typeKey) }} ({{ deck[typeKey].count }}张)
           </button>
         </div>
 
         <div class="browser-grid">
-          <div v-if="activeTab === 'graphs'" class="card-grid">
-            <div
-              v-for="id in 88"
-              :key="`graph-${id}`"
-              class="card-item"
-              @mouseenter="showPreview('graph', id, $event)"
-              @mouseleave="hidePreview"
-            >
-              <img :src="getGraphPath(id)" :alt="`图卡 ${id}`" />
-              <span class="card-id">#{{ id }}</span>
-            </div>
-          </div>
-
-          <div v-if="activeTab === 'words'" class="card-grid">
-            <div
-              v-for="id in 88"
-              :key="`word-${id}`"
-              class="card-item"
-              @mouseenter="showPreview('word', id, $event)"
-              @mouseleave="hidePreview"
-            >
-              <img :src="getWordPath(id)" :alt="`字卡 ${id}`" />
-              <span class="card-id">#{{ id }}</span>
+          <div v-for="(typeKey, typeIndex) in deck.types" :key="typeIndex">
+            <div v-if="activeTab === typeIndex" class="card-grid">
+              <div
+                v-for="id in generateCardIds(deck[typeKey])"
+                :key="`${typeIndex}-${id}`"
+                class="card-item"
+                @mouseenter="showPreview(typeKey, id, $event)"
+                @mouseleave="hidePreview"
+              >
+                <img :src="getCardPath(typeKey, id, deck)" :alt="`${typeKey} ${id}`" />
+                <span class="card-id">#{{ id }}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -65,29 +50,60 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { getWordPath, getGraphPath } from '../config/cardPaths.js'
+import { ref, computed } from 'vue'
+import { getCardPath, CARD_DECKS } from '../config/cardPaths.js'
 
 defineProps({
   visible: {
     type: Boolean,
     default: false
+  },
+  deck: {
+    type: Object,
+    required: true
   }
 })
 
 defineEmits(['close'])
 
-const activeTab = ref('graphs')
+const activeTab = ref(0)
 
 // 悬停预览
 const previewCard = ref(null)
 const previewStyle = ref({})
 
+// 获取类型标签
+function getTypeLabel(typeKey) {
+  const labels = {
+    'graph': '图卡',
+    'word': '字卡',
+    'picture': '图片卡',
+    'track': '轨迹卡',
+    'face': '面孔卡',
+    'interaction': '互动卡',
+    'portrait': '肖像卡',
+    'situation': '情景卡',
+    'animal': '动物卡'
+  }
+  return labels[typeKey] || typeKey
+}
+
+// 生成卡牌ID数组
+function generateCardIds(typeConfig) {
+  const startId = typeConfig.startId || 1
+  const endId = startId + typeConfig.count - 1
+  const ids = []
+  for (let i = startId; i <= endId; i++) {
+    ids.push(i)
+  }
+  return ids
+}
+
 // 显示预览
-function showPreview(type, cardId, event) {
+function showPreview(typeKey, cardId, event) {
   const rect = event.target.getBoundingClientRect()
   previewCard.value = {
-    src: type === 'graph' ? getGraphPath(cardId) : getWordPath(cardId),
+    src: getCardPath(typeKey, cardId, deck),
     label: `#${cardId}`
   }
 

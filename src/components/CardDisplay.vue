@@ -23,7 +23,7 @@
 </template>
 
 <script setup>
-import { getWordPath, getGraphPath } from '../config/cardPaths.js'
+import { getCardPath, CARD_DECKS } from '../config/cardPaths.js'
 
 const props = defineProps({
   wordId: {
@@ -38,8 +38,26 @@ const props = defineProps({
     type: String,
     default: 'normal', // 'normal' | 'small'
     validator: (value) => ['normal', 'small'].includes(value)
+  },
+  deck: {
+    type: Object,
+    default: () => CARD_DECKS.OH_CARDS
   }
 })
+
+// 获取word卡的路径
+function getWordPath(id) {
+  // 对于OH Cards，使用'word'；对于其他卡组，映射到第二种类型
+  const typeKey = props.deck.types[1] || 'word'
+  return getCardPath(typeKey, id, props.deck)
+}
+
+// 获取graph卡的路径
+function getGraphPath(id) {
+  // 对于OH Cards，使用'graph'；对于其他卡组，映射到第一种类型
+  const typeKey = props.deck.types[0] || 'graph'
+  return getCardPath(typeKey, id, props.deck)
+}
 
 // 图片加载错误处理
 function handleImageError(e) {

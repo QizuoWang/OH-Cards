@@ -11,6 +11,7 @@
     <CardDisplay 
       :wordId="pair.wordId" 
       :graphId="pair.graphId" 
+      :deck="deck"
       class="pair-display" 
     />
     <button class="remove-btn" @click.stop="$emit('remove', pair.id)" title="拆分配对">
@@ -36,6 +37,10 @@ const props = defineProps({
   isUnpaired: {
     type: Boolean,
     default: false
+  },
+  deck: {
+    type: Object,
+    required: true
   }
 })
 

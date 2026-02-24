@@ -15,6 +15,7 @@
       :unpairedCardsOnBoard="unpairedCardsOnBoard"
       :usedCards="usedCards"
       :hasPairedCards="hasPairedCards"
+      :deck="currentDeck"
       @back="handleBack"
       @reset="handleReset"
       @addToStaging="handleAddToStaging"
@@ -30,14 +31,21 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import DeckSelector from './components/DeckSelector.vue'
 import SpreadBoard from './components/SpreadBoard.vue'
 import { useSpread } from './composables/useSpread.js'
+import { CARD_DECKS } from './config/cardPaths.js'
 
 // 应用状态：'deckSelection' | 'board'
 const appState = ref('deckSelection')
 const selectedDeck = ref(null)
+
+// 获取当前卡组的完整配置
+const currentDeck = computed(() => {
+  if (!selectedDeck.value) return CARD_DECKS.OH_CARDS
+  return CARD_DECKS[selectedDeck.value.id.toUpperCase().replace(/-/g, '_')] || CARD_DECKS.OH_CARDS
+})
 
 // 牌阵管理
 const {

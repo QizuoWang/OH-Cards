@@ -17,6 +17,7 @@
         :pair="formatUnpairedCard(card)"
         :maxPairs="spread.pairCount || spread.slots"
         :isUnpaired="true"
+        :deck="deck"
         @update-position="handleUpdatePairPosition"
         @remove="handleRemoveUnpairedCard"
         @pair-with="handlePairCards"
@@ -29,6 +30,7 @@
         :key="pair.id"
         :pair="pair"
         :maxPairs="spread.pairCount || spread.slots"
+        :deck="deck"
         @update-position="handleUpdatePairPosition"
         @remove="handleRemovePlacedPair"
       />
@@ -43,6 +45,7 @@
     <CardStaging
       :graphs="stagingCards.graphs"
       :words="stagingCards.words"
+      :deck="deck"
       @drag-start-unpaired-card="handleDragStartUnpairedCard"
       @reset-all-cards="handleResetAllCards"
     />
@@ -57,6 +60,7 @@
     <!-- 抽牌模态窗口 -->
     <DrawModal
       :visible="showDrawModal"
+      :deck="deck"
       :usedCards="usedCards"
       @complete="handleDrawComplete"
       @cancel="handleDrawCancel"
@@ -66,6 +70,7 @@
     <!-- 卡片浏览器 -->
     <CardBrowser
       :visible="showBrowser"
+      :deck="deck"
       @close="showBrowser = false"
     />
   </div>
@@ -104,6 +109,10 @@ const props = defineProps({
   hasPairedCards: {
     type: Boolean,
     required: true
+  },
+  deck: {
+    type: Object,
+    required: true
   }
 })
 
@@ -137,7 +146,11 @@ const draggedPairId = ref(null)
 // 进入牌阵时自动弹出抽牌窗口
 onMounted(() => {
   // 如果暂存区没有卡牌，自动打开抽牌窗口
-  if (props.stagingCards.graphs.length === 0 && props.stagingCards.words.length === 0) {
+  const hasCards = Object.keys(props.stagingCards).some(
+    key => Array.isArray(props.stagingCards[key]) && props.stagingCards[key].length > 0
+  )
+  
+  if (!hasCards) {
     showDrawModal.value = true
   }
   boardCanvasRef.value = boardRef.value?.querySelector('.board-canvas')
@@ -157,10 +170,22 @@ function formatUnpairedCard(card) {
   }
 }
 
-// 抽牌完成 - 图卡和字卡都放入暂存区
-function handleDrawComplete({ graphs, words, graphCount, wordCount }) {
+// 抽牌完成 - 第一和第二种卡牌都放入暂存区（映射为graphs/words以保证兼容）
+function handleDrawComplete(result) {
+  // 获取卡组的两种类型
+  const [type1Key, type2Key] = props.deck.types
+  
+  // 从result中提取对应类型的卡牌
+  const type1Cards = result[type1Key] || []
+  const type2Cards = result[type2Key] || []
+  
+  // 为了保证与现有系统兼容，将第一种类型映射为graphs，第二种映射为words
+  // 这样CardStaging、useSpread等都可以继续使用graphs/words而无需修改
+  const graphs = type1Cards
+  const words = type2Cards
+  
   // 更新spread的pairCount基于实际选择的卡牌数
-  const cardCount = Math.max(graphCount || 0, wordCount || 0) || 1
+  const cardCount = Math.max(graphs.length, words.length) || 1
   props.spread.pairCount = cardCount
   props.spread.slots = cardCount
   
@@ -170,7 +195,11 @@ function handleDrawComplete({ graphs, words, graphCount, wordCount }) {
 
 // 抽牌取消 - 如果暂存区为空，返回主界面
 function handleDrawCancel() {
-  if (props.stagingCards.graphs.length === 0 && props.stagingCards.words.length === 0) {
+  const hasCards = Object.keys(props.stagingCards).some(
+    key => Array.isArray(props.stagingCards[key]) && props.stagingCards[key].length > 0
+  )
+  
+  if (!hasCards) {
     emit('back')
   } else {
     showDrawModal.value = false
