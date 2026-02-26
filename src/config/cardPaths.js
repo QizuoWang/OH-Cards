@@ -4,7 +4,7 @@ export const CARD_DECKS = {
     id: 'oh-cards',
     name: 'OH Cards',
     basePath: '/Cards/OH-Cards',
-    types: ['word', 'graph'],
+    types: ['graph', 'word'],
     word: {
       path: '/Cards/OH-Cards/word',
       extension: '.png',
@@ -84,7 +84,7 @@ export const CARD_DECKS = {
     id: 'resilo',
     name: 'Resilo',
     basePath: '/Cards/Resilo',
-    types: ['animal', 'picture'],
+    types: ['picture', 'animal'],
     animal: {
       path: '/Cards/Resilo/animal',
       extension: '.jpg',

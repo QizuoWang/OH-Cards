@@ -35,12 +35,12 @@ defineEmits(['back', 'reset', 'browse', 'save'])
   position: fixed;
   top: 20px;
   display: flex;
-  gap: 12px;
+  gap: 8px;
   z-index: 100;
-  padding: 12px 16px;
+  padding: 8px 12px;
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
-  border-radius: 30px;
+  border-radius: 24px;
   box-shadow: 0 4px 12px var(--shadow-medium);
 }
 
@@ -55,13 +55,13 @@ defineEmits(['back', 'reset', 'browse', 'save'])
 .action-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 20px;
+  gap: 6px;
+  padding: 7px 14px;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 25px;
+  border-radius: 20px;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   transition: all 0.3s ease;
   cursor: pointer;
@@ -80,7 +80,7 @@ defineEmits(['back', 'reset', 'browse', 'save'])
 }
 
 .btn-icon {
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1;
 }
 
@@ -92,8 +92,8 @@ defineEmits(['back', 'reset', 'browse', 'save'])
 @media (max-width: 768px) {
   .action-group {
     top: 12px;
-    gap: 8px;
-    padding: 8px 12px;
+    gap: 6px;
+    padding: 6px 10px;
   }
 
   .action-group--left {
@@ -105,12 +105,12 @@ defineEmits(['back', 'reset', 'browse', 'save'])
   }
 
   .action-btn {
-    padding: 8px 15px;
-    font-size: 13px;
+    padding: 6px 11px;
+    font-size: 12px;
   }
 
   .btn-icon {
-    font-size: 16px;
+    font-size: 14px;
   }
 }
 </style>

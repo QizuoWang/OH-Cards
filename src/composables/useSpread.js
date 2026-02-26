@@ -342,8 +342,8 @@ export function useSpread() {
     // 创建牌阵对象
     const spread = {
       id: `dynamic-${pairCount}`,
-      name: `${pairCount}对卡牌`,
-      description: `自定义${pairCount}对卡牌牌阵`,
+      name: '石头｜觉醒导师',
+      description: '',
       slots: pairCount,
       positions: positions,
       dynamic: true,

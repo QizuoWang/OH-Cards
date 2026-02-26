@@ -5,6 +5,13 @@
         <div class="modal-header">
           <h2 class="modal-title">{{ currentStepTitle }}</h2>
           <div class="header-info">
+            <button
+              class="mode-toggle"
+              :class="{ 'mode-toggle--front': showFront }"
+              @click="showFront = !showFront"
+            >
+              {{ showFront ? '正面抽选' : '背面抽选' }}
+            </button>
             <span class="selection-count">已选 {{ currentSelectionCount }}</span>
             <button class="close-btn" @click="handleClose">×</button>
           </div>
@@ -22,13 +29,16 @@
                 'card-item--disabled': (usedCards[type1Key] || new Set()).has(id)
               }"
               @click="toggleType1(id)"
+              @mouseenter="showPreview(type1Key, id, $event)"
+              @mousemove="updatePreviewPosition($event)"
+              @mouseleave="hidePreview"
             >
               <div class="card-inner">
-                <div class="card-back">
-                  <img :src="getCardBacksidePath(type1Key, deck)" alt="卡牌背面" />
-                </div>
-                <div class="card-front">
-                  <img :src="getCardPath(type1Key, id, deck)" alt="卡牌" />
+                <div class="card-face">
+                  <img
+                    :src="getDisplayCardSrc(type1Key, id)"
+                    :alt="showFront ? '卡牌正面' : '卡牌背面'"
+                  />
                 </div>
                 <div v-if="selectedType1.includes(id)" class="selected-badge">
                   {{ selectedType1.indexOf(id) + 1 }}
@@ -48,13 +58,16 @@
                 'card-item--disabled': (usedCards[type2Key] || new Set()).has(id)
               }"
               @click="toggleType2(id)"
+              @mouseenter="showPreview(type2Key, id, $event)"
+              @mousemove="updatePreviewPosition($event)"
+              @mouseleave="hidePreview"
             >
               <div class="card-inner">
-                <div class="card-back">
-                  <img :src="getCardBacksidePath(type2Key, deck)" alt="卡牌背面" />
-                </div>
-                <div class="card-front">
-                  <img :src="getCardPath(type2Key, id, deck)" alt="卡牌" />
+                <div class="card-face">
+                  <img
+                    :src="getDisplayCardSrc(type2Key, id)"
+                    :alt="showFront ? '卡牌正面' : '卡牌背面'"
+                  />
                 </div>
                 <div v-if="selectedType2.includes(id)" class="selected-badge">
                   {{ selectedType2.indexOf(id) + 1 }}
@@ -87,6 +100,11 @@
             完成 (已选 {{ selectedType2.length }} 张)
           </button>
         </div>
+      </div>
+
+      <div v-if="previewCard" class="card-preview" :style="previewStyle">
+        <img :src="previewCard.src" :alt="previewCard.label" />
+        <span class="preview-id">{{ previewCard.label }}</span>
       </div>
     </div>
   </Transition>
@@ -123,15 +141,31 @@ const selectedType1 = ref([])
 const selectedType2 = ref([])
 const shuffledType1Ids = ref([])
 const shuffledType2Ids = ref([])
+const showFront = ref(false)
+const previewCard = ref(null)
+const previewStyle = ref({})
+
+// 类型标签映射
+const typeLabels = {
+  'graph': '图卡',
+  'word': '字卡',
+  'picture': '图片卡',
+  'track': '轨迹卡',
+  'face': '面孔卡',
+  'interaction': '互动卡',
+  'portrait': '肖像卡',
+  'situation': '情景卡',
+  'animal': '动物卡'
+}
 
 // 当前步骤标题
 const currentStepTitle = computed(() => {
   if (currentStep.value === type1Key.value) {
-    const folderName = props.deck[type1Key.value]?.path.split('/').pop() || type1Key.value
-    return `第一步：选择${folderName}卡（可选任意数量）`
+    const label = typeLabels[type1Key.value] || type1Key.value
+    return `第一步：选择${label}（可选任意数量）`
   } else {
-    const folderName = props.deck[type2Key.value]?.path.split('/').pop() || type2Key.value
-    return `第二步：选择${folderName}卡（可选任意数量）`
+    const label = typeLabels[type2Key.value] || type2Key.value
+    return `第二步：选择${label}（可选任意数量）`
   }
 })
 
@@ -149,6 +183,12 @@ watch([() => props.visible, () => props.deck], ([newVisible]) => {
   }
 })
 
+watch(showFront, (newValue) => {
+  if (!newValue) {
+    hidePreview()
+  }
+})
+
 // 重置状态
 function resetState() {
   const type1Config = props.deck[type1Key.value]
@@ -160,12 +200,55 @@ function resetState() {
   const type2StartId = type2Config?.startId || 1
 
   currentStep.value = type1Key.value
+  showFront.value = false
   selectedType1.value = []
   selectedType2.value = []
 
   // Shuffle card display order based on actual card counts and starting IDs
   shuffledType1Ids.value = shuffleArray([...Array(type1Count)].map((_, i) => type1StartId + i))
   shuffledType2Ids.value = shuffleArray([...Array(type2Count)].map((_, i) => type2StartId + i))
+}
+
+function getDisplayCardSrc(typeKey, id) {
+  return showFront.value
+    ? getCardPath(typeKey, id, props.deck)
+    : getCardBacksidePath(typeKey, props.deck)
+}
+
+function updatePreviewPosition(event) {
+  const previewWidth = 260
+  const previewHeight = 380
+  let left = event.clientX + 24
+  let top = event.clientY - previewHeight / 2
+
+  if (left + previewWidth > window.innerWidth - 12) {
+    left = event.clientX - previewWidth - 24
+  }
+
+  if (top < 12) {
+    top = 12
+  } else if (top + previewHeight > window.innerHeight - 12) {
+    top = window.innerHeight - previewHeight - 12
+  }
+
+  previewStyle.value = {
+    left: `${left}px`,
+    top: `${top}px`
+  }
+}
+
+function showPreview(typeKey, id, event) {
+  if (!showFront.value) return
+
+  previewCard.value = {
+    src: getDisplayCardSrc(typeKey, id),
+    label: `#${id}`
+  }
+  updatePreviewPosition(event)
+}
+
+function hidePreview() {
+  previewCard.value = null
 }
 
 // Fisher-Yates shuffle algorithm
@@ -229,6 +312,7 @@ function completeSelection() {
 // 关闭模态窗口
 function handleClose() {
   emit('cancel')
+  hidePreview()
   resetState()
 }
 </script>
@@ -278,6 +362,28 @@ function handleClose() {
   display: flex;
   align-items: center;
   gap: 20px;
+}
+
+.mode-toggle {
+  padding: 8px 14px;
+  border-radius: 18px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.mode-toggle:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.mode-toggle--front {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
 }
 
 .selection-count {
@@ -360,48 +466,49 @@ function handleClose() {
   box-shadow: 0 0 0 3px var(--accent), 0 8px 16px var(--shadow-medium);
 }
 
-.card-back,
-.card-front {
+.card-face {
   position: absolute;
   width: 100%;
   height: 100%;
   border-radius: 8px;
   overflow: hidden;
-  backface-visibility: hidden;
-  transition: all 0.6s ease;
-}
-
-.card-back {
   background: white;
-  transform: rotateY(0deg);
 }
 
-.card-back img {
+.card-face img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.card-front {
-  background: white;
-  transform: rotateY(180deg);
-  opacity: 0;
+.card-preview {
+  position: fixed;
+  width: 260px;
+  height: 380px;
+  z-index: 1002;
+  pointer-events: none;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  animation: fadeInPreview 0.18s ease;
 }
 
-.card-item--selected .card-back {
-  transform: rotateY(-180deg);
-  opacity: 0;
-}
-
-.card-item--selected .card-front {
-  transform: rotateY(0deg);
-  opacity: 1;
-}
-
-.card-front img {
+.card-preview img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.preview-id {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: rgba(0, 0, 0, 0.8);
+  color: white;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .selected-badge {
@@ -491,6 +598,17 @@ function handleClose() {
   transform: scale(0.9);
 }
 
+@keyframes fadeInPreview {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 /* 响应式 */
 @media (max-width: 768px) {
   .card-grid {
@@ -504,6 +622,11 @@ function handleClose() {
 
   .modal-title {
     font-size: 18px;
+  }
+
+  .mode-toggle {
+    padding: 6px 10px;
+    font-size: 12px;
   }
 
   .modal-body {

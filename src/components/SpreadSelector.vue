@@ -1,7 +1,7 @@
 <template>
   <div class="spread-selector">
     <div class="selector-header">
-      <h1 class="title">Digital OH Consultant</h1>
+      <h1 class="title">石头｜觉醒导师</h1>
       <p class="subtitle">OH卡数字咨询师</p>
     </div>
 

@@ -26,6 +26,7 @@
                 :key="`${typeIndex}-${id}`"
                 class="card-item"
                 @mouseenter="showPreview(typeKey, id, $event)"
+                @mousemove="updatePreviewPosition($event)"
                 @mouseleave="hidePreview"
               >
                 <img :src="getCardPath(typeKey, id, deck)" :alt="`${typeKey} ${id}`" />
@@ -53,7 +54,7 @@
 import { ref, computed } from 'vue'
 import { getCardPath, CARD_DECKS } from '../config/cardPaths.js'
 
-defineProps({
+const props = defineProps({
   visible: {
     type: Boolean,
     default: false
@@ -101,36 +102,57 @@ function generateCardIds(typeConfig) {
 
 // 显示预览
 function showPreview(typeKey, cardId, event) {
-  const rect = event.target.getBoundingClientRect()
+  const rect = event.currentTarget.getBoundingClientRect()
   previewCard.value = {
-    src: getCardPath(typeKey, cardId, deck),
+    src: getCardPath(typeKey, cardId, props.deck),
     label: `#${cardId}`
   }
 
   // 计算预览位置，避免超出屏幕
-  const previewWidth = 240
-  const previewHeight = 340
-  let left = rect.left + rect.width / 2
-  let top = rect.top + rect.height / 2
+  const previewWidth = 260
+  const previewHeight = 380
+  let left = rect.right + 16
+  let top = rect.top + rect.height / 2 - previewHeight / 2
 
   // 水平方向调整
-  if (left + previewWidth / 2 > window.innerWidth) {
-    left = window.innerWidth - previewWidth / 2 - 20
-  } else if (left - previewWidth / 2 < 0) {
-    left = previewWidth / 2 + 20
+  if (left + previewWidth > window.innerWidth - 12) {
+    left = rect.left - previewWidth - 16
   }
 
   // 垂直方向调整
-  if (top + previewHeight / 2 > window.innerHeight) {
-    top = window.innerHeight - previewHeight / 2 - 20
-  } else if (top - previewHeight / 2 < 0) {
-    top = previewHeight / 2 + 20
+  if (top < 12) {
+    top = 12
+  } else if (top + previewHeight > window.innerHeight - 12) {
+    top = window.innerHeight - previewHeight - 12
   }
 
   previewStyle.value = {
     left: `${left}px`,
     top: `${top}px`,
-    transform: 'translate(-50%, -50%)'
+  }
+}
+
+function updatePreviewPosition(event) {
+  if (!previewCard.value) return
+
+  const previewWidth = 260
+  const previewHeight = 380
+  let left = event.clientX + 24
+  let top = event.clientY - previewHeight / 2
+
+  if (left + previewWidth > window.innerWidth - 12) {
+    left = event.clientX - previewWidth - 24
+  }
+
+  if (top < 12) {
+    top = 12
+  } else if (top + previewHeight > window.innerHeight - 12) {
+    top = window.innerHeight - previewHeight - 12
+  }
+
+  previewStyle.value = {
+    left: `${left}px`,
+    top: `${top}px`
   }
 }
 
@@ -297,8 +319,8 @@ function hidePreview() {
 
 .card-preview {
   position: fixed;
-  width: 240px;
-  height: 340px;
+  width: 260px;
+  height: 380px;
   z-index: 1002;
   pointer-events: none;
   border-radius: 12px;

@@ -2,7 +2,7 @@
   <div class="spread-board" ref="boardRef">
     <div class="board-header">
       <h2 class="board-title">{{ spread.name }}</h2>
-      <p class="board-description">{{ spread.description }}</p>
+      <p v-if="spread.description" class="board-description">{{ spread.description }}</p>
     </div>
 
     <!-- 自由画布区域 -->
@@ -363,18 +363,17 @@ async function handleSave() {
 
 .board-canvas {
   position: relative;
-  width: calc(100% - 80px);
-  height: calc(100vh - 280px);
-  margin: 20px 40px;
-  min-height: 400px;
-  border: 2px dashed var(--border-color);
+  width: calc(100% - 40px);
+  height: calc(100vh - 230px);
+  margin: 16px 20px;
+  min-height: 520px;
+  border: none;
   border-radius: 12px;
   background: var(--bg-primary);
   transition: all 0.3s ease;
 }
 
 .board-canvas.drag-over {
-  border-color: var(--accent);
   background: rgba(var(--accent-rgb), 0.05);
 }
 
@@ -424,9 +423,10 @@ async function handleSave() {
   }
 
   .board-canvas {
-    height: calc(100vh - 350px);
-    margin: 15px 30px;
-    width: calc(100% - 60px);
+    height: calc(100vh - 300px);
+    margin: 12px 16px;
+    width: calc(100% - 32px);
+    min-height: 460px;
   }
 }
 </style>
